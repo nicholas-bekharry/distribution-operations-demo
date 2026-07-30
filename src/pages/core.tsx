@@ -1,0 +1,777 @@
+import { useState } from "react";
+import { Link, useParams } from "@tanstack/react-router";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import {
+  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  FileText,
+  Filter,
+  MoreHorizontal,
+  PackageX,
+  Search,
+  Trash2,
+  TrendingUp,
+} from "lucide-react";
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorState,
+  Margin,
+  Metric,
+  MoneyCell,
+  PageHeader,
+  Spinner,
+} from "../components/ui";
+import { useCustomers, useOrders, useProducts } from "../hooks/use-data";
+import { orderTotals, products as allProducts } from "../mock-data";
+import { date, money } from "../utils/format";
+import type { CustomerNote } from "../types";
+
+const chartData = [
+  { m: "Feb", revenue: 31, profit: 12 },
+  { m: "Mar", revenue: 35, profit: 14 },
+  { m: "Apr", revenue: 33, profit: 13 },
+  { m: "May", revenue: 42, profit: 17 },
+  { m: "Jun", revenue: 39, profit: 15 },
+  { m: "Jul", revenue: 47, profit: 19 },
+  { m: "Aug", revenue: 45, profit: 18 },
+  { m: "Sep", revenue: 54, profit: 22 },
+  { m: "Oct", revenue: 51, profit: 20 },
+  { m: "Nov", revenue: 61, profit: 24 },
+  { m: "Dec", revenue: 57, profit: 23 },
+  { m: "Jan", revenue: 66, profit: 27 },
+];
+
+export function DashboardPage() {
+  const { data: orders, isLoading, isError } = useOrders(),
+    { data: customers } = useCustomers();
+  if (isLoading) return <Spinner />;
+  if (isError || !orders) return <ErrorState />;
+  return (
+    <div className="page">
+      <PageHeader
+        eyebrow="Overview / January 2026"
+        title="Welcome, Joe"
+        description="Here’s how your business is performing this month."
+        action={
+          <Button className="outline">
+            <Download /> Export report
+          </Button>
+        }
+      />
+      <section className="metrics four">
+        <Metric label="Revenue" value="$245,850" delta="12.5%" />
+        <Metric label="Cost of goods sold" value="$148,200" delta="8.2%" />
+        <Metric
+          label="Gross profit"
+          value="$97,650"
+          delta="18.6%"
+          intent="positive"
+        />
+        <Metric label="Profit margin" value="39.7%" delta="2.1%" />
+      </section>
+      <section className="dash-grid">
+        <Card className="chart-card">
+          <div className="card-head">
+            <div>
+              <h2>Financial performance</h2>
+              <p>Revenue and gross profit over the last 12 months</p>
+            </div>
+            <select>
+              <option>Last 12 months</option>
+            </select>
+          </div>
+          <div className="chart-legend">
+            <span>
+              <i className="revenue" />
+              Revenue
+            </span>
+            <span>
+              <i className="profit-dot" />
+              Gross profit
+            </span>
+          </div>
+          <ResponsiveContainer width="100%" height={275}>
+            <AreaChart
+              data={chartData}
+              margin={{ left: 0, right: 10, top: 8, bottom: 0 }}
+            >
+              <defs>
+                <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#4f46e5" stopOpacity=".22" />
+                  <stop offset="100%" stopColor="#4f46e5" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <CartesianGrid
+                strokeDasharray="3 3"
+                vertical={false}
+                stroke="var(--border)"
+              />
+              <XAxis dataKey="m" axisLine={false} tickLine={false} />
+              <YAxis
+                axisLine={false}
+                tickLine={false}
+                tickFormatter={(v) => `$${v}k`}
+              />
+              <Tooltip formatter={(v) => [`$${v}k`]} />
+              <Area
+                type="monotone"
+                dataKey="revenue"
+                stroke="#4f46e5"
+                strokeWidth={2}
+                fill="url(#rev)"
+              />
+              <Area
+                type="monotone"
+                dataKey="profit"
+                stroke="#10b981"
+                strokeWidth={2}
+                fill="transparent"
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </Card>
+        <Card className="alerts-card">
+          <div className="card-head">
+            <div>
+              <h2>Inventory alerts</h2>
+              <p>Items that need your attention</p>
+            </div>
+            <Badge tone="danger">3 low</Badge>
+          </div>
+          {allProducts
+            .filter((p) => p.stock < p.reorderPoint)
+            .slice(0, 3)
+            .map((p) => (
+              <div className="alert-row" key={p.id}>
+                <div className="product-icon">
+                  <PackageX />
+                </div>
+                <div>
+                  <b>{p.name}</b>
+                  <small>
+                    {p.sku} · Reorder at {p.reorderPoint}
+                  </small>
+                </div>
+                <div className="stock-low">
+                  <b>{p.stock}</b>
+                  <small>in stock</small>
+                </div>
+              </div>
+            ))}
+          <Link className="card-link" to="/inventory">
+            View all inventory <ChevronRight />
+          </Link>
+        </Card>
+      </section>
+      <Card className="table-card">
+        <div className="card-head">
+          <div>
+            <h2>Recent orders</h2>
+            <p>Latest customer orders and profitability</p>
+          </div>
+          <Link className="text-link" to="/orders">
+            View all <ChevronRight />
+          </Link>
+        </div>
+        <OrdersTable orders={orders.slice(0, 6)} customers={customers || []} />
+      </Card>
+      <Card className="sync-card">
+        <div className="quickbooks">qb</div>
+        <div>
+          <b>QuickBooks is up to date</b>
+          <p>Last synced today at 9:42 AM · 247 transactions imported</p>
+        </div>
+        <Badge tone="success">Successful</Badge>
+        <Button className="outline small">
+          View sync log <ExternalLink />
+        </Button>
+      </Card>
+    </div>
+  );
+}
+
+function OrdersTable({
+  orders,
+  customers,
+}: {
+  orders: NonNullable<ReturnType<typeof useOrders>["data"]>;
+  customers: NonNullable<ReturnType<typeof useCustomers>["data"]>;
+}) {
+  return (
+    <div className="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Order</th>
+            <th>Customer</th>
+            <th>Date</th>
+            <th>Status</th>
+            <th className="num">Revenue</th>
+            <th className="num">Profit</th>
+            <th className="num">Margin</th>
+            <th />
+          </tr>
+        </thead>
+        <tbody>
+          {orders.map((o) => {
+            const t = orderTotals(o),
+              c = customers.find((c) => c.id === o.customerId);
+            return (
+              <tr key={o.id}>
+                <td>
+                  <Link
+                    className="order-link"
+                    to="/orders/$orderId"
+                    params={{ orderId: o.id }}
+                  >
+                    {o.number}
+                  </Link>
+                </td>
+                <td>{c?.name}</td>
+                <td className="muted">{date(o.date)}</td>
+                <td>
+                  <Badge
+                    tone={
+                      o.status === "Paid"
+                        ? "success"
+                        : o.status === "Overdue"
+                          ? "danger"
+                          : "warning"
+                    }
+                  >
+                    {o.status}
+                  </Badge>
+                </td>
+                <td className="num">
+                  <MoneyCell value={t.revenue} />
+                </td>
+                <td className="num profit">
+                  <MoneyCell value={t.profit} />
+                </td>
+                <td className="num">
+                  <Margin value={t.margin} />
+                </td>
+                <td>
+                  <MoreHorizontal />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function CustomersPage() {
+  const { data: customers, isLoading, isError } = useCustomers(),
+    { data: orders = [] } = useOrders(),
+    [query, setQuery] = useState("");
+  if (isLoading) return <Spinner />;
+  if (isError || !customers) return <ErrorState />;
+  const filtered = customers.filter(
+    (c) =>
+      c.name.toLowerCase().includes(query.toLowerCase()) ||
+      c.location.toLowerCase().includes(query.toLowerCase()),
+  );
+  return (
+    <div className="page">
+      <PageHeader
+        eyebrow="Sales"
+        title="Customers"
+        description="Search companies and understand the value of every relationship."
+        action={<Button>+ Add customer</Button>}
+      />
+      <Card className="search-hero">
+        <div>
+          <h2>Find a customer</h2>
+          <p>Search by company name, location, email, or phone number.</p>
+        </div>
+        <label className="big-search">
+          <Search />
+          <input
+            autoFocus
+            placeholder="Try “ABC Plumbing”"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <kbd>⌘ K</kbd>
+        </label>
+      </Card>
+      <div className="section-head">
+        <div>
+          <h2>{query ? `Search results` : "All customers"}</h2>
+          <p>{filtered.length} companies</p>
+        </div>
+        <Button className="outline">
+          <Filter /> Filter
+        </Button>
+      </div>
+      <div className="customer-grid">
+        {filtered.map((c) => {
+          const co = orders.filter((o) => o.customerId === c.id),
+            totals = co.reduce(
+              (a, o) => {
+                const t = orderTotals(o);
+                return { r: a.r + t.revenue, p: a.p + t.profit };
+              },
+              { r: 0, p: 0 },
+            );
+          return (
+            <Link
+              to="/customers/$customerId"
+              params={{ customerId: c.id }}
+              key={c.id}
+              className="customer-card card"
+            >
+              <div className="company-mark">
+                {c.name
+                  .split(" ")
+                  .slice(0, 2)
+                  .map((x) => x[0])
+                  .join("")}
+              </div>
+              <div className="company-main">
+                <h3>{c.name}</h3>
+                <p>{c.location}</p>
+              </div>
+              <ChevronRight />
+              <div className="customer-stats">
+                <span>
+                  <small>Orders</small>
+                  <b>{co.length}</b>
+                </span>
+                <span>
+                  <small>Revenue</small>
+                  <b>{money(totals.r)}</b>
+                </span>
+                <span>
+                  <small>Profit</small>
+                  <b className="profit">{money(totals.p)}</b>
+                </span>
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+      {!filtered.length && (
+        <div className="empty">
+          <Search />
+          <b>No customers match “{query}”</b>
+          <span>Try a different company name or location.</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CustomerDetailPage() {
+  const { customerId } = useParams({ from: "/customers/$customerId" }),
+    { data: customers, isLoading } = useCustomers(),
+    { data: orders = [] } = useOrders(),
+    [tab, setTab] = useState("Orders");
+  if (isLoading) return <Spinner />;
+  const c = customers?.find((x) => x.id === customerId);
+  if (!c) return <ErrorState />;
+  const co = orders.filter((o) => o.customerId === c.id),
+    total = co.reduce(
+      (a, o) => {
+        const t = orderTotals(o);
+        return {
+          revenue: a.revenue + t.revenue,
+          cost: a.cost + t.cost,
+          profit: a.profit + t.profit,
+        };
+      },
+      { revenue: 0, cost: 0, profit: 0 },
+    );
+  return (
+    <div className="page">
+      <Link className="back" to="/customers">
+        <ArrowLeft /> Customers
+      </Link>
+      <PageHeader
+        title={c.name}
+        description={`${c.location} · Customer since ${date(c.since, true)}`}
+        action={
+          <>
+            <Button className="outline">Edit customer</Button>
+            <Button>+ New order</Button>
+          </>
+        }
+      />
+      <section className="metrics four">
+        <Metric
+          label="Total orders"
+          value={String(co.length)}
+          footer="All time"
+        />
+        <Metric
+          label="Revenue"
+          value={money(total.revenue)}
+          footer="All time"
+        />
+        <Metric label="FIFO cost" value={money(total.cost)} footer="All time" />
+        <Metric
+          label="Gross profit"
+          value={money(total.profit)}
+          intent="positive"
+          footer={`${total.revenue ? ((total.profit / total.revenue) * 100).toFixed(1) : 0}% margin`}
+        />
+      </section>
+      <div className="tabs">
+        {["Overview", "Orders", "Products purchased"].map((x) => (
+          <button
+            className={tab === x ? "active" : ""}
+            onClick={() => setTab(x)}
+            key={x}
+          >
+            {x}
+          </button>
+        ))}
+      </div>
+      {tab === "Overview" ? (
+        <>
+        <div className="details-grid">
+          <Card>
+            <h2>Company information</h2>
+            <dl>
+              <dt>Email</dt>
+              <dd>{c.email}</dd>
+              <dt>Phone</dt>
+              <dd>{c.phone}</dd>
+              <dt>Location</dt>
+              <dd>{c.location}</dd>
+              <dt>Customer since</dt>
+              <dd>{date(c.since, true)}</dd>
+            </dl>
+          </Card>
+          <Card>
+            <h2>Profitability snapshot</h2>
+            <div className="snapshot">
+              <TrendingUp />
+              <b>
+                {total.revenue
+                  ? ((total.profit / total.revenue) * 100).toFixed(1)
+                  : 0}
+                %
+              </b>
+              <span>Lifetime gross margin</span>
+            </div>
+          </Card>
+        </div>
+        <CustomerNotes key={c.id} customerId={c.id} />
+        </>
+      ) : tab === "Orders" ? (
+        <Card className="table-card">
+          <OrdersTable orders={co} customers={customers || []} />
+        </Card>
+      ) : (
+        <PurchasedProducts orders={co} />
+      )}
+    </div>
+  );
+}
+
+function CustomerNotes({ customerId }: { customerId: string }) {
+  const storageKey = `margin-customer-notes-${customerId}`;
+  const [notes, setNotes] = useState<CustomerNote[]>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      return saved ? (JSON.parse(saved) as CustomerNote[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [body, setBody] = useState("");
+
+  const updateNotes = (next: CustomerNote[]) => {
+    setNotes(next);
+    localStorage.setItem(storageKey, JSON.stringify(next));
+  };
+  const addNote = () => {
+    const text = body.trim();
+    if (!text) return;
+    updateNotes([{ id: crypto.randomUUID(), customerId, body: text, createdAt: new Date().toISOString(), author: "Nicole Santos" }, ...notes]);
+    setBody("");
+  };
+
+  return (
+    <Card className="notes-card">
+      <div className="notes-heading">
+        <div>
+          <span className="notes-icon"><FileText /></span>
+          <div><h2>Customer notes</h2><p>Keep internal context and follow-ups attached to this customer.</p></div>
+        </div>
+        <span>{notes.length} {notes.length === 1 ? "note" : "notes"}</span>
+      </div>
+      <div className="note-composer">
+        <textarea aria-label="Customer note" value={body} onChange={(event) => setBody(event.target.value)} onKeyDown={(event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") addNote();
+        }} placeholder="Add a note about this customer…" />
+        <div><span>Internal only · Press ⌘ Enter to save</span><Button onClick={addNote} disabled={!body.trim()}>Add note</Button></div>
+      </div>
+      <div className="notes-list">
+        {notes.length ? notes.map((note) => (
+          <article className="note-item" key={note.id}>
+            <div className="note-avatar">NS</div>
+            <div>
+              <div className="note-meta"><b>{note.author}</b><time dateTime={note.createdAt}>{new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(note.createdAt))}</time></div>
+              <p>{note.body}</p>
+            </div>
+            <button aria-label="Delete note" title="Delete note" onClick={() => updateNotes(notes.filter((item) => item.id !== note.id))}><Trash2 /></button>
+          </article>
+        )) : (
+          <div className="notes-empty"><FileText /><div><b>No notes yet</b><span>Add important context, preferences, or follow-up reminders.</span></div></div>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function PurchasedProducts({
+  orders,
+}: {
+  orders: NonNullable<ReturnType<typeof useOrders>["data"]>;
+}) {
+  const rows = allProducts
+    .map((p) => ({
+      p,
+      qty: orders
+        .flatMap((o) => o.items)
+        .filter((i) => i.productId === p.id)
+        .reduce((a, i) => a + i.quantity, 0),
+    }))
+    .filter((x) => x.qty);
+  return (
+    <Card className="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>SKU</th>
+            <th className="num">Units purchased</th>
+            <th className="num">Avg. price</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ p, qty }) => (
+            <tr key={p.id}>
+              <td className="strong">{p.name}</td>
+              <td className="muted">{p.sku}</td>
+              <td className="num">{qty}</td>
+              <td className="num">{money(p.avgPrice, 2)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </Card>
+  );
+}
+
+export function OrdersPage() {
+  const { data: orders, isLoading } = useOrders(),
+    { data: customers = [] } = useCustomers(),
+    [q, setQ] = useState("");
+  if (isLoading) return <Spinner />;
+  const filtered = (orders || []).filter(
+    (o) =>
+      o.number.toLowerCase().includes(q.toLowerCase()) ||
+      customers
+        .find((c) => c.id === o.customerId)
+        ?.name.toLowerCase()
+        .includes(q.toLowerCase()),
+  );
+  return (
+    <div className="page">
+      <PageHeader
+        eyebrow="Sales"
+        title="Orders"
+        description="Track sales, FIFO costs, and profit on every transaction."
+        action={<Button>+ New order</Button>}
+      />
+      <Card className="table-card">
+        <div className="table-toolbar">
+          <label className="input-search">
+            <Search />
+            <input
+              placeholder="Search orders or customers…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+          </label>
+          <Button className="outline">
+            <Filter /> Filter
+          </Button>
+          <Button className="outline">
+            <Download /> Export
+          </Button>
+        </div>
+        <OrdersTable orders={filtered} customers={customers} />
+      </Card>
+    </div>
+  );
+}
+
+export function OrderDetailPage() {
+  const { orderId } = useParams({ from: "/orders/$orderId" }),
+    { data: orders, isLoading } = useOrders(),
+    { data: customers = [] } = useCustomers(),
+    { data: products = [] } = useProducts(),
+    [expanded, setExpanded] = useState<string[]>(["p1"]);
+  if (isLoading) return <Spinner />;
+  const o = orders?.find((x) => x.id === orderId);
+  if (!o) return <ErrorState />;
+  const c = customers.find((x) => x.id === o.customerId),
+    t = orderTotals(o);
+  return (
+    <div className="page">
+      <Link className="back" to="/orders">
+        <ArrowLeft /> Orders
+      </Link>
+      <PageHeader
+        eyebrow={`Order ${o.number}`}
+        title={o.number}
+        description={`${c?.name} · ${date(o.date, true)}`}
+        action={
+          <>
+            <Button className="outline">
+              <Download /> Download
+            </Button>
+            <Button className="outline">
+              <MoreHorizontal />
+            </Button>
+          </>
+        }
+      />
+      <section className="metrics four">
+        <Metric label="Revenue" value={money(t.revenue)} />
+        <Metric label="FIFO cost" value={money(t.cost)} />
+        <Metric
+          label="Gross profit"
+          value={money(t.profit)}
+          intent="positive"
+        />
+        <Metric label="Profit margin" value={`${t.margin.toFixed(1)}%`} />
+      </section>
+      <Card className="table-card order-items">
+        <div className="card-head">
+          <div>
+            <h2>Products & FIFO cost</h2>
+            <p>
+              {o.items.length} products ·{" "}
+              {o.items.reduce((a, x) => a + x.quantity, 0)} total units
+            </p>
+          </div>
+          <Badge tone={o.status === "Paid" ? "success" : "warning"}>
+            {o.status}
+          </Badge>
+        </div>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th className="num">Quantity</th>
+                <th className="num">Selling price</th>
+                <th className="num">Revenue</th>
+                <th className="num">FIFO cost</th>
+                <th className="num">Profit</th>
+                <th className="num">Margin</th>
+              </tr>
+            </thead>
+            <tbody>
+              {o.items.map((i) => {
+                const p = products.find((p) => p.id === i.productId)!,
+                  cost = i.fifo.reduce(
+                    (a, l) => a + l.quantity * l.unitCost,
+                    0,
+                  ),
+                  rev = i.quantity * i.unitPrice,
+                  open = expanded.includes(i.productId);
+                return (
+                  <>
+                    <tr
+                      className="expand-row"
+                      key={i.productId}
+                      onClick={() =>
+                        setExpanded((x) =>
+                          open
+                            ? x.filter((y) => y !== i.productId)
+                            : [...x, i.productId],
+                        )
+                      }
+                    >
+                      <td>
+                        <button className="chevron">
+                          {open ? <ChevronDown /> : <ChevronRight />}
+                        </button>
+                        <span className="strong">{p?.name}</span>
+                        <small>{p?.sku}</small>
+                      </td>
+                      <td className="num">{i.quantity}</td>
+                      <td className="num">
+                        {money(i.unitPrice, 2)}
+                        <small>/ unit</small>
+                      </td>
+                      <td className="num">{money(rev)}</td>
+                      <td className="num">{money(cost)}</td>
+                      <td className="num profit">{money(rev - cost)}</td>
+                      <td className="num">
+                        <Margin value={((rev - cost) / rev) * 100} />
+                      </td>
+                    </tr>
+                    {open && (
+                      <tr className="fifo-row" key={`${i.productId}-fifo`}>
+                        <td colSpan={7}>
+                          <div className="fifo-box">
+                            <div className="fifo-title">
+                              <b>FIFO cost breakdown</b>
+                              <span>Oldest inventory consumed first</span>
+                            </div>
+                            <div className="layers">
+                              {i.fifo.map((l, n) => (
+                                <div key={l.lotId}>
+                                  <span className="layer-num">{n + 1}</span>
+                                  <div>
+                                    <b>{l.label}</b>
+                                    <small>Lot {l.lotId.toUpperCase()}</small>
+                                  </div>
+                                  <span>
+                                    {l.quantity} units × {money(l.unitCost, 2)}
+                                  </span>
+                                  <b>{money(l.quantity * l.unitCost, 2)}</b>
+                                </div>
+                              ))}
+                              <div className="fifo-total">
+                                <span>Total FIFO cost</span>
+                                <b>{money(cost, 2)}</b>
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
