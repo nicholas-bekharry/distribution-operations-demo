@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import {
   Area,
@@ -445,35 +445,35 @@ export function CustomerDetailPage() {
       </div>
       {tab === "Overview" ? (
         <>
-        <div className="details-grid">
-          <Card>
-            <h2>Company information</h2>
-            <dl>
-              <dt>Email</dt>
-              <dd>{c.email}</dd>
-              <dt>Phone</dt>
-              <dd>{c.phone}</dd>
-              <dt>Location</dt>
-              <dd>{c.location}</dd>
-              <dt>Customer since</dt>
-              <dd>{date(c.since, true)}</dd>
-            </dl>
-          </Card>
-          <Card>
-            <h2>Profitability snapshot</h2>
-            <div className="snapshot">
-              <TrendingUp />
-              <b>
-                {total.revenue
-                  ? ((total.profit / total.revenue) * 100).toFixed(1)
-                  : 0}
-                %
-              </b>
-              <span>Lifetime gross margin</span>
-            </div>
-          </Card>
-        </div>
-        <CustomerNotes key={c.id} customerId={c.id} />
+          <div className="details-grid">
+            <Card>
+              <h2>Company information</h2>
+              <dl>
+                <dt>Email</dt>
+                <dd>{c.email}</dd>
+                <dt>Phone</dt>
+                <dd>{c.phone}</dd>
+                <dt>Location</dt>
+                <dd>{c.location}</dd>
+                <dt>Customer since</dt>
+                <dd>{date(c.since, true)}</dd>
+              </dl>
+            </Card>
+            <Card>
+              <h2>Profitability snapshot</h2>
+              <div className="snapshot">
+                <TrendingUp />
+                <b>
+                  {total.revenue
+                    ? ((total.profit / total.revenue) * 100).toFixed(1)
+                    : 0}
+                  %
+                </b>
+                <span>Lifetime gross margin</span>
+              </div>
+            </Card>
+          </div>
+          <CustomerNotes key={c.id} customerId={c.id} />
         </>
       ) : tab === "Orders" ? (
         <Card className="table-card">
@@ -505,7 +505,16 @@ function CustomerNotes({ customerId }: { customerId: string }) {
   const addNote = () => {
     const text = body.trim();
     if (!text) return;
-    updateNotes([{ id: crypto.randomUUID(), customerId, body: text, createdAt: new Date().toISOString(), author: "Nicole Santos" }, ...notes]);
+    updateNotes([
+      {
+        id: crypto.randomUUID(),
+        customerId,
+        body: text,
+        createdAt: new Date().toISOString(),
+        author: "Nicole Santos",
+      },
+      ...notes,
+    ]);
     setBody("");
   };
 
@@ -513,29 +522,76 @@ function CustomerNotes({ customerId }: { customerId: string }) {
     <Card className="notes-card">
       <div className="notes-heading">
         <div>
-          <span className="notes-icon"><FileText /></span>
-          <div><h2>Customer notes</h2><p>Keep internal context and follow-ups attached to this customer.</p></div>
+          <span className="notes-icon">
+            <FileText />
+          </span>
+          <div>
+            <h2>Customer notes</h2>
+            <p>
+              Keep internal context and follow-ups attached to this customer.
+            </p>
+          </div>
         </div>
-        <span>{notes.length} {notes.length === 1 ? "note" : "notes"}</span>
+        <span>
+          {notes.length} {notes.length === 1 ? "note" : "notes"}
+        </span>
       </div>
       <div className="note-composer">
-        <textarea aria-label="Customer note" value={body} onChange={(event) => setBody(event.target.value)} onKeyDown={(event) => {
-          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") addNote();
-        }} placeholder="Add a note about this customer…" />
-        <div><span>Internal only · Press ⌘ Enter to save</span><Button onClick={addNote} disabled={!body.trim()}>Add note</Button></div>
+        <textarea
+          aria-label="Customer note"
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          onKeyDown={(event) => {
+            if ((event.metaKey || event.ctrlKey) && event.key === "Enter")
+              addNote();
+          }}
+          placeholder="Add a note about this customer…"
+        />
+        <div>
+          <span>Internal only · Press ⌘ Enter to save</span>
+          <Button onClick={addNote} disabled={!body.trim()}>
+            Add note
+          </Button>
+        </div>
       </div>
       <div className="notes-list">
-        {notes.length ? notes.map((note) => (
-          <article className="note-item" key={note.id}>
-            <div className="note-avatar">NS</div>
+        {notes.length ? (
+          notes.map((note) => (
+            <article className="note-item" key={note.id}>
+              <div className="note-avatar">NS</div>
+              <div>
+                <div className="note-meta">
+                  <b>{note.author}</b>
+                  <time dateTime={note.createdAt}>
+                    {new Intl.DateTimeFormat("en-CA", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(new Date(note.createdAt))}
+                  </time>
+                </div>
+                <p>{note.body}</p>
+              </div>
+              <button
+                aria-label="Delete note"
+                title="Delete note"
+                onClick={() =>
+                  updateNotes(notes.filter((item) => item.id !== note.id))
+                }
+              >
+                <Trash2 />
+              </button>
+            </article>
+          ))
+        ) : (
+          <div className="notes-empty">
+            <FileText />
             <div>
-              <div className="note-meta"><b>{note.author}</b><time dateTime={note.createdAt}>{new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeStyle: "short" }).format(new Date(note.createdAt))}</time></div>
-              <p>{note.body}</p>
+              <b>No notes yet</b>
+              <span>
+                Add important context, preferences, or follow-up reminders.
+              </span>
             </div>
-            <button aria-label="Delete note" title="Delete note" onClick={() => updateNotes(notes.filter((item) => item.id !== note.id))}><Trash2 /></button>
-          </article>
-        )) : (
-          <div className="notes-empty"><FileText /><div><b>No notes yet</b><span>Add important context, preferences, or follow-up reminders.</span></div></div>
+          </div>
         )}
       </div>
     </Card>
@@ -547,35 +603,148 @@ function PurchasedProducts({
 }: {
   orders: NonNullable<ReturnType<typeof useOrders>["data"]>;
 }) {
+  const [expanded, setExpanded] = useState<string[]>([]);
   const rows = allProducts
-    .map((p) => ({
-      p,
-      qty: orders
-        .flatMap((o) => o.items)
-        .filter((i) => i.productId === p.id)
-        .reduce((a, i) => a + i.quantity, 0),
-    }))
-    .filter((x) => x.qty);
+    .map((p) => {
+      const purchases = orders.flatMap((order) =>
+        order.items
+          .filter((item) => item.productId === p.id)
+          .map((item) => ({ order, item })),
+      );
+      const qty = purchases.reduce((sum, x) => sum + x.item.quantity, 0);
+      const paid = purchases.reduce(
+        (sum, x) => sum + x.item.quantity * x.item.unitPrice,
+        0,
+      );
+      const cost = purchases.reduce(
+        (sum, x) =>
+          sum +
+          x.item.fifo.reduce(
+            (fifoSum, layer) => fifoSum + layer.quantity * layer.unitCost,
+            0,
+          ),
+        0,
+      );
+      return { p, purchases, qty, paid, cost };
+    })
+    .filter((x) => x.qty)
+    .sort((a, b) => b.qty - a.qty);
   return (
     <Card className="table-card">
+      <div className="card-head purchased-products-head">
+        <div>
+          <h2>Products purchased</h2>
+          <p>Click a product to see every purchase and its FIFO cost layers.</p>
+        </div>
+      </div>
       <table>
         <thead>
           <tr>
             <th>Product</th>
             <th>SKU</th>
+            <th className="num">Purchases</th>
             <th className="num">Units purchased</th>
-            <th className="num">Avg. price</th>
+            <th className="num">Avg. paid price</th>
+            <th className="num">FIFO cost</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ p, qty }) => (
-            <tr key={p.id}>
-              <td className="strong">{p.name}</td>
-              <td className="muted">{p.sku}</td>
-              <td className="num">{qty}</td>
-              <td className="num">{money(p.avgPrice, 2)}</td>
-            </tr>
-          ))}
+          {rows.map(({ p, purchases, qty, paid, cost }) => {
+            const open = expanded.includes(p.id);
+            return (
+              <Fragment key={p.id}>
+                <tr
+                  className="expand-row"
+                  aria-expanded={open}
+                  onClick={() =>
+                    setExpanded((current) =>
+                      open
+                        ? current.filter((id) => id !== p.id)
+                        : [...current, p.id],
+                    )
+                  }
+                >
+                  <td>
+                    <button className="chevron" aria-label={`${open ? "Hide" : "Show"} ${p.name} purchase history`}>
+                      {open ? <ChevronDown /> : <ChevronRight />}
+                    </button>
+                    <span className="strong">{p.name}</span>
+                  </td>
+                  <td className="muted">{p.sku}</td>
+                  <td className="num">{purchases.length}</td>
+                  <td className="num">{qty}</td>
+                  <td className="num">{money(paid / qty, 2)}</td>
+                  <td className="num">{money(cost, 2)}</td>
+                </tr>
+                {open && (
+                  <tr className="product-history-row">
+                    <td colSpan={6}>
+                      <div className="purchase-history">
+                        {purchases
+                          .sort(
+                            (a, b) =>
+                              new Date(b.order.date).getTime() -
+                              new Date(a.order.date).getTime(),
+                          )
+                          .map(({ order, item }) => {
+                            const lineCost = item.fifo.reduce(
+                              (sum, layer) =>
+                                sum + layer.quantity * layer.unitCost,
+                              0,
+                            );
+                            return (
+                              <section className="purchase-event" key={order.id}>
+                                <div className="purchase-event-head">
+                                  <div>
+                                    <Link
+                                      to="/orders/$orderId"
+                                      params={{ orderId: order.id }}
+                                      onClick={(event) => event.stopPropagation()}
+                                    >
+                                      {order.number} <ExternalLink />
+                                    </Link>
+                                    <span>{date(order.date, true)}</span>
+                                  </div>
+                                  <dl>
+                                    <div><dt>Quantity</dt><dd>{item.quantity}</dd></div>
+                                    <div><dt>Price paid</dt><dd>{money(item.unitPrice, 2)} / unit</dd></div>
+                                    <div><dt>Total paid</dt><dd>{money(item.quantity * item.unitPrice, 2)}</dd></div>
+                                    <div><dt>FIFO cost</dt><dd>{money(lineCost, 2)}</dd></div>
+                                  </dl>
+                                </div>
+                                <div className="fifo-box">
+                                  <div className="fifo-title">
+                                    <b>FIFO cost breakdown</b>
+                                    <span>Oldest inventory consumed first</span>
+                                  </div>
+                                  <div className="layers">
+                                    {item.fifo.map((layer, index) => (
+                                      <div key={layer.lotId}>
+                                        <span className="layer-num">{index + 1}</span>
+                                        <div>
+                                          <b>{layer.label}</b>
+                                          <small>Lot {layer.lotId.toUpperCase()}</small>
+                                        </div>
+                                        <span>{layer.quantity} units × {money(layer.unitCost, 2)}</span>
+                                        <b>{money(layer.quantity * layer.unitCost, 2)}</b>
+                                      </div>
+                                    ))}
+                                    <div className="fifo-total">
+                                      <span>Total FIFO cost</span>
+                                      <b>{money(lineCost, 2)}</b>
+                                    </div>
+                                  </div>
+                                </div>
+                              </section>
+                            );
+                          })}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
         </tbody>
       </table>
     </Card>
@@ -740,6 +909,7 @@ export function OrderDetailPage() {
                           <div className="fifo-box">
                             <div className="fifo-title">
                               <b>FIFO cost breakdown</b>
+
                               <span>Oldest inventory consumed first</span>
                             </div>
                             <div className="layers">
