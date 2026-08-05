@@ -39,7 +39,7 @@ EULA:           https://YOUR_APP_DOMAIN/eula
 Privacy Policy: https://YOUR_APP_DOMAIN/privacy
 ```
 
-Before submission, verify both URLs in a private browser window, configure the host to serve `index.html` for these SPA paths, and confirm that `admin@example.invalid` is a monitored support/privacy mailbox. The documents are operational templates and should be reviewed by qualified counsel for the company’s actual practices, service providers, retention schedule, address, and supported jurisdictions before production use.
+Before submission, verify both URLs in a private browser window and confirm that `admin@example.invalid` is a monitored support/privacy mailbox. Netlify SPA rewrites are included in `netlify.toml` and `public/_redirects`, so direct visits to these paths load the application. The documents are operational templates and should be reviewed by qualified counsel for the company’s actual practices, service providers, retention schedule, address, and supported jurisdictions before production use.
 
 ## Sync QuickBooks Online through n8n
 
