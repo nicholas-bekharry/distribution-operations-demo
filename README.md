@@ -30,6 +30,17 @@ React/Vite dashboard backed exclusively by Supabase Postgres.
 
 The app now requires a Supabase Auth session. Roles are read from `public.profiles`, and RLS enforces the same access rules in Postgres. Administrators may assign `admin`, `sales`, or `warehouse` using the Supabase Table Editor or an audited server-side workflow. The checked-in `supabase/config.toml` also supports a local Supabase CLI workflow (`supabase start`, then `supabase db reset`).
 
+## Intuit production legal URLs
+
+The EULA and Privacy Policy are public and do not require an application login. After deploying the app on its permanent HTTPS domain, enter these URLs in **Intuit Developer → Production → App Details**:
+
+```text
+EULA:           https://YOUR_APP_DOMAIN/eula
+Privacy Policy: https://YOUR_APP_DOMAIN/privacy
+```
+
+Before submission, verify both URLs in a private browser window, configure the host to serve `index.html` for these SPA paths, and confirm that `admin@example.invalid` is a monitored support/privacy mailbox. The documents are operational templates and should be reviewed by qualified counsel for the company’s actual practices, service providers, retention schedule, address, and supported jurisdictions before production use.
+
 ## Sync QuickBooks Online through n8n
 
 The recommended data path is **QuickBooks Online → n8n → Supabase → this app**. QuickBooks remains the accounting system of record; the browser app should never receive QuickBooks credentials or a Supabase service-role key.

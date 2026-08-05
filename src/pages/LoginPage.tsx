@@ -73,7 +73,7 @@ export function LoginPage() {
             </button>
           </form>
         )}
-        <small className="auth-footnote">Authorized Distribution Operations Demo personnel only</small>
+        <small className="auth-footnote">Authorized Distribution Operations Demo personnel only · <a href="/privacy">Privacy</a> · <a href="/eula">EULA</a></small>
       </section>
     </main>
   );

@@ -1,0 +1,2 @@
+export function PrivacyPolicyPage() { return <main><h1>Demo privacy notice</h1><p>Fictional portfolio demonstration. No company affiliation. Browser demo data stays local.</p><a href="/">Return to demo</a></main>; }
+export function EulaPage() { return <main><h1>Demo information</h1><p>Simulated operations with fictional business data. No software license is granted by this notice.</p><a href="/">Return to demo</a></main>; }

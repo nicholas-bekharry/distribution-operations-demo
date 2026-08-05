@@ -5,6 +5,7 @@ import { AddPurchasePage, InventoryPage, ProductsPage, ProfitabilityPage, Settin
 import { AuthProvider, homeForRole, useAuth, type UserRole } from './auth'
 import { Navigate } from '@tanstack/react-router'
 import { LoginPage } from './pages/LoginPage'
+import { EulaPage, PrivacyPolicyPage } from './pages/LegalPages'
 
 function RequireRole({ roles, children }: { roles: UserRole[]; children: React.ReactNode }) {
   const { role } = useAuth()
@@ -31,6 +32,8 @@ declare module '@tanstack/react-router' { interface Register { router: typeof ro
 
 function AuthGate() {
   const { user, loading } = useAuth()
+  if (window.location.pathname === '/privacy' || window.location.pathname === '/privacy-policy') return <PrivacyPolicyPage />
+  if (window.location.pathname === '/eula') return <EulaPage />
   if (loading) return <div className="auth-loading" role="status"><span />Loading…</div>
   return user ? <RouterProvider router={router}/> : <LoginPage />
 }
