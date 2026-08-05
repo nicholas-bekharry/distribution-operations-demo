@@ -1,11 +1,11 @@
 # Enterprise Management
 
-React/Vite dashboard backed by Supabase Postgres. Without Supabase environment variables it falls back to the bundled demo data, so the UI remains previewable.
+React/Vite dashboard backed exclusively by Supabase Postgres.
 
 ## Connect a Supabase project
 
 1. Create a Supabase project.
-2. Apply the SQL files in `supabase/migrations` in timestamp order, then optionally run [`supabase/seed.sql`](supabase/seed.sql) to populate representative business data.
+2. Apply the SQL files in `supabase/migrations` in timestamp order.
 3. Copy `.env.example` to `.env` and fill in the values from **Project Settings → API**:
 
    ```env

@@ -80,8 +80,7 @@ alter table public.order_items enable row level security;
 alter table public.fifo_consumptions enable row level security;
 alter table public.customer_notes enable row level security;
 
--- This demo has no sign-in screen yet. The publishable client may read business data
--- and use only the two write paths exposed by the current UI.
+-- Bootstrap policies are replaced with authenticated role policies by later migrations.
 create policy "public read customers" on public.customers for select to anon, authenticated using (true);
 create policy "public read products" on public.products for select to anon, authenticated using (true);
 create policy "public read inventory" on public.inventory_lots for select to anon, authenticated using (true);

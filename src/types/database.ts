@@ -177,7 +177,19 @@ export type Database = {
       };
     };
     Views: Record<string, never>;
-    Functions: Record<string, never>;
+    Functions: {
+      update_inventory_purchase: {
+        Args: {
+          p_lot_id: string;
+          p_supplier: string;
+          p_product_id: string;
+          p_purchased_at: string;
+          p_quantity: number;
+          p_unit_cost: number;
+        };
+        Returns: undefined;
+      };
+    };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
   };

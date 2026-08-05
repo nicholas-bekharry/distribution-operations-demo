@@ -35,38 +35,35 @@ import {
   Spinner,
 } from "../components/ui";
 import { useCustomerNotes, useCustomers, useOrders, useProducts, useSaveCustomerNotes } from "../hooks/use-data";
-import { orderTotals, products as allProducts } from "../mock-data";
-import { date, money } from "../utils/format";
+import { date, money, orderTotals } from "../utils/format";
 import { useAuth } from "../auth";
-
-const chartData = [
-  { m: "Feb", revenue: 31, profit: 12 },
-  { m: "Mar", revenue: 35, profit: 14 },
-  { m: "Apr", revenue: 33, profit: 13 },
-  { m: "May", revenue: 42, profit: 17 },
-  { m: "Jun", revenue: 39, profit: 15 },
-  { m: "Jul", revenue: 47, profit: 19 },
-  { m: "Aug", revenue: 45, profit: 18 },
-  { m: "Sep", revenue: 54, profit: 22 },
-  { m: "Oct", revenue: 51, profit: 20 },
-  { m: "Nov", revenue: 61, profit: 24 },
-  { m: "Dec", revenue: 57, profit: 23 },
-  { m: "Jan", revenue: 66, profit: 27 },
-];
 
 export function DashboardPage() {
   const { displayName } = useAuth();
   const firstName = displayName.trim().split(/[\s@]/)[0] || "there";
   const { data: orders, isLoading, isError } = useOrders(),
-    { data: customers } = useCustomers();
-  if (isLoading) return <Spinner />;
-  if (isError || !orders) return <ErrorState />;
+    { data: customers } = useCustomers(),
+    { data: products = [], isLoading: productsLoading, isError: productsError } = useProducts();
+  if (isLoading || productsLoading) return <Spinner />;
+  if (isError || productsError || !orders) return <ErrorState />;
+  const totals = orders.reduce((sum, order) => {
+    const current = orderTotals(order);
+    return { revenue: sum.revenue + current.revenue, cost: sum.cost + current.cost, profit: sum.profit + current.profit };
+  }, { revenue: 0, cost: 0, profit: 0 });
+  const lowProducts = products.filter((product) => product.stock < product.reorderPoint);
+  const end = orders.length ? new Date(Math.max(...orders.map((order) => new Date(order.date).getTime()))) : new Date();
+  const chartData = Array.from({ length: 12 }, (_, index) => {
+    const month = new Date(end.getFullYear(), end.getMonth() - 11 + index, 1);
+    const monthOrders = orders.filter((order) => { const value = new Date(order.date); return value.getFullYear() === month.getFullYear() && value.getMonth() === month.getMonth() });
+    const monthTotals = monthOrders.reduce((sum, order) => { const value = orderTotals(order); return { revenue: sum.revenue + value.revenue, profit: sum.profit + value.profit } }, { revenue: 0, profit: 0 });
+    return { m: month.toLocaleDateString("en-CA", { month: "short" }), revenue: Math.round(monthTotals.revenue / 1000), profit: Math.round(monthTotals.profit / 1000) };
+  });
   return (
     <div className="page">
       <PageHeader
-        eyebrow="Overview / January 2026"
+        eyebrow="Overview"
         title={`Welcome, ${firstName}`}
-        description="Here’s how your business is performing this month."
+        description="Live performance from your connected business data."
         action={
           <Button className="outline">
             <Download /> Export report
@@ -74,15 +71,14 @@ export function DashboardPage() {
         }
       />
       <section className="metrics four">
-        <Metric label="Revenue" value="$245,850" delta="12.5%" />
-        <Metric label="Cost of goods sold" value="$148,200" delta="8.2%" />
+        <Metric label="Revenue" value={money(totals.revenue)} />
+        <Metric label="Cost of goods sold" value={money(totals.cost)} />
         <Metric
           label="Gross profit"
-          value="$97,650"
-          delta="18.6%"
+          value={money(totals.profit)}
           intent="positive"
         />
-        <Metric label="Profit margin" value="39.7%" delta="2.1%" />
+        <Metric label="Profit margin" value={`${totals.revenue ? (totals.profit / totals.revenue * 100).toFixed(1) : "0.0"}%`} />
       </section>
       <section className="dash-grid">
         <Card className="chart-card">
@@ -151,10 +147,9 @@ export function DashboardPage() {
               <h2>Inventory alerts</h2>
               <p>Items that need your attention</p>
             </div>
-            <Badge tone="danger">3 low</Badge>
+            <Badge tone={lowProducts.length ? "danger" : "success"}>{lowProducts.length} low</Badge>
           </div>
-          {allProducts
-            .filter((p) => p.stock < p.reorderPoint)
+          {lowProducts
             .slice(0, 3)
             .map((p) => (
               <div className="alert-row" key={p.id}>
@@ -189,17 +184,6 @@ export function DashboardPage() {
           </Link>
         </div>
         <OrdersTable orders={orders.slice(0, 6)} customers={customers || []} />
-      </Card>
-      <Card className="sync-card">
-        <div className="quickbooks">qb</div>
-        <div>
-          <b>QuickBooks is up to date</b>
-          <p>Last synced today at 9:42 AM · 247 transactions imported</p>
-        </div>
-        <Badge tone="success">Successful</Badge>
-        <Button className="outline small">
-          View sync log <ExternalLink />
-        </Button>
       </Card>
     </div>
   );
@@ -593,7 +577,8 @@ function PurchasedProducts({
   showFinancials: boolean;
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
-  const rows = allProducts
+  const { data: products = [] } = useProducts();
+  const rows = products
     .map((p) => {
       const purchases = orders.flatMap((order) =>
         order.items

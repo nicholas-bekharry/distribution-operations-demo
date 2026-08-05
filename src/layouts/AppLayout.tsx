@@ -88,13 +88,6 @@ export function AppLayout() {
           ))}
         </nav>
         <div className="sidebar-foot">
-          {role === "admin" && <div className="sync-mini">
-            <span className="status-dot" />
-            <div>
-              <b>QuickBooks synced</b>
-              <small>Today at 9:42 AM</small>
-            </div>
-          </div>}
           <div className="user">
             <span>{initials}</span>
             <div>

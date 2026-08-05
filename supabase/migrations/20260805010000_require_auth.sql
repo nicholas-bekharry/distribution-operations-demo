@@ -1,5 +1,5 @@
 -- The application now requires a Supabase Auth session. Remove the anonymous
--- demo policies and replace them with authenticated-only access.
+-- bootstrap policies and replace them with authenticated-only access.
 drop policy if exists "public read customers" on public.customers;
 drop policy if exists "public read products" on public.products;
 drop policy if exists "public read inventory" on public.inventory_lots;

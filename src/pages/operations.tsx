@@ -7,14 +7,12 @@ import {
   ArrowLeft,
   Boxes,
   Check,
-  CheckCircle2,
-  ExternalLink,
   Filter,
   PackagePlus,
-  RefreshCw,
+  Pencil,
   Search,
-  SlidersHorizontal,
   UserRound,
+  X,
 } from "lucide-react";
 import {
   Badge,
@@ -25,7 +23,8 @@ import {
   PageHeader,
   Spinner,
 } from "../components/ui";
-import { useAddInventoryLot, useOrders, useProducts } from "../hooks/use-data";
+import { useAddInventoryLot, useInventory, useOrders, useProducts, useUpdateInventoryLot } from "../hooks/use-data";
+import type { InventoryLot, Product } from "../types";
 import { date, money } from "../utils/format";
 import { useAuth } from "../auth";
 
@@ -33,8 +32,10 @@ export function InventoryPage() {
   const { role, can } = useAuth();
   const financials = can("view_financials");
   const { data: products, isLoading } = useProducts(),
+    { data: inventory = [] } = useInventory(),
     [q, setQ] = useState(""),
-    [stock, setStock] = useState("All");
+    [stock, setStock] = useState("All"),
+    [editing, setEditing] = useState<InventoryLot | null>(null);
   if (isLoading) return <Spinner />;
   const rows = (products || []).filter(
     (p) =>
@@ -144,6 +145,34 @@ export function InventoryPage() {
           </table>
         </div>
       </Card>
+      {role !== "sales" && (
+        <Card className="table-card purchase-history">
+          <div className="card-head">
+            <div>
+              <h2>Inventory purchases</h2>
+              <p>Review and correct individual FIFO lots.</p>
+            </div>
+          </div>
+          <div className="table-scroll">
+            <table>
+              <thead><tr><th>Purchase date</th><th>Product</th><th>Supplier</th><th className="num">Original</th><th className="num">Remaining</th><th className="num">Unit cost</th><th aria-label="Actions" /></tr></thead>
+              <tbody>{inventory.slice().sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt)).map((lot) => {
+                const product = products?.find((item) => item.id === lot.productId)
+                return <tr key={lot.id}>
+                  <td>{date(lot.purchasedAt, true)}</td>
+                  <td><b>{product?.name || "Unknown product"}</b><small>{product?.sku}</small></td>
+                  <td>{lot.supplier}</td>
+                  <td className="num">{lot.originalQuantity}</td>
+                  <td className="num">{lot.remainingQuantity}</td>
+                  <td className="num">{money(lot.unitCost, 2)}</td>
+                  <td className="num"><Button className="outline compact" onClick={() => setEditing(lot)}><Pencil /> Edit</Button></td>
+                </tr>
+              })}</tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+      {editing && <EditPurchaseDialog key={editing.id} lot={editing} products={products || []} onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -156,6 +185,32 @@ const purchaseSchema = z.object({
   purchaseDate: z.string().min(1, "Select a purchase date"),
 });
 type PurchaseForm = z.infer<typeof purchaseSchema>;
+
+function EditPurchaseDialog({ lot, products, onClose }: { lot: InventoryLot; products: Product[]; onClose: () => void }) {
+  const updateLot = useUpdateInventoryLot()
+  const consumed = lot.originalQuantity - lot.remainingQuantity
+  const { register, handleSubmit, formState: { errors } } = useForm<PurchaseForm>({
+    resolver: zodResolver(purchaseSchema),
+    defaultValues: { supplier: lot.supplier, productId: lot.productId, quantity: lot.originalQuantity, cost: lot.unitCost, purchaseDate: lot.purchasedAt.slice(0, 10) },
+  })
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-purchase-title">
+      <div className="modal-head"><div><h2 id="edit-purchase-title">Edit inventory purchase</h2><p>Correct the FIFO lot while preserving any units already sold.</p></div><Button className="icon-button" aria-label="Close" onClick={onClose}><X /></Button></div>
+      <form onSubmit={handleSubmit(async (values) => { await updateLot.mutateAsync({ id: lot.id, ...values }); onClose() })}>
+        <div className="form-grid">
+          <label>Supplier<input {...register("supplier")} />{errors.supplier && <em>{errors.supplier.message}</em>}</label>
+          <label>Product<select {...register("productId")} aria-disabled={consumed > 0}>{products.map((product) => <option value={product.id} key={product.id}>{product.name} · {product.sku}</option>)}</select>{consumed > 0 && <small>Cannot be changed because this lot has sales.</small>}</label>
+          <label>Original quantity<input type="number" min={Math.max(1, consumed)} {...register("quantity", { valueAsNumber: true })} />{errors.quantity && <em>{errors.quantity.message}</em>}<small>{consumed} units have already been sold.</small></label>
+          <label>Cost per unit<input type="number" min="0.01" step="0.01" {...register("cost", { valueAsNumber: true })} />{errors.cost && <em>{errors.cost.message}</em>}</label>
+          <label>Purchase date<input type="date" {...register("purchaseDate")} />{errors.purchaseDate && <em>{errors.purchaseDate.message}</em>}</label>
+        </div>
+        {updateLot.error && <div className="form-error">{updateLot.error.message}</div>}
+        <div className="form-actions"><Button type="button" className="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={updateLot.isPending}><Check /> {updateLot.isPending ? "Saving…" : "Save changes"}</Button></div>
+      </form>
+    </section>
+  </div>
+}
+
 export function AddPurchasePage() {
   const { data: products = [] } = useProducts(),
     [created, setCreated] = useState<PurchaseForm | null>(null),
@@ -168,11 +223,11 @@ export function AddPurchasePage() {
   } = useForm<PurchaseForm>({
     resolver: zodResolver(purchaseSchema),
     defaultValues: {
-      supplier: "Demo Supply Co.",
+      supplier: "",
       productId: "p1",
       quantity: 500,
       cost: 12.5,
-      purchaseDate: "2026-07-29",
+      purchaseDate: new Date().toISOString().slice(0, 10),
     },
   });
   const values = useWatch({ control }),
@@ -235,11 +290,7 @@ export function AddPurchasePage() {
           <div className="form-grid">
             <label>
               Supplier
-              <select {...register("supplier")}>
-                <option>Demo Supply Co.</option>
-                <option>Demo Supply Partners</option>
-                <option>Demo Trade Supply</option>
-              </select>
+              <input {...register("supplier")} placeholder="Supplier name" />
               {errors.supplier && <em>{errors.supplier.message}</em>}
             </label>
             <label>
@@ -511,18 +562,8 @@ export function ProductsPage() {
 }
 
 export function SettingsPage() {
-  const { can, roleLabel } = useAuth();
-  const financials = can("view_financials");
-  const [syncing, setSyncing] = useState(false),
-    [done, setDone] = useState(false);
-  const sync = () => {
-    setSyncing(true);
-    setDone(false);
-    setTimeout(() => {
-      setSyncing(false);
-      setDone(true);
-    }, 1000);
-  };
+  const { displayName, roleLabel, user } = useAuth();
+  const initials = displayName.split(/\s|@/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
   return (
     <div className="page settings-page">
       <PageHeader
@@ -535,15 +576,6 @@ export function SettingsPage() {
           <a className="active">
             <UserRound /> Profile
           </a>
-          {financials && <a>
-            <Boxes /> Company
-          </a>}
-          {financials && <a>
-            <RefreshCw /> Integrations
-          </a>}
-          <a>
-            <SlidersHorizontal /> Preferences
-          </a>
         </nav>
         <div className="settings-content">
           <Card>
@@ -554,83 +586,27 @@ export function SettingsPage() {
               </div>
             </div>
             <div className="profile-row">
-              <span>NS</span>
+              <span>{initials}</span>
               <div>
-                <b>Joe Ward</b>
-                <p>nicole@example.invalid</p>
+                <b>{displayName}</b>
+                <p>{user?.email}</p>
               </div>
-              <Button className="outline small">Change photo</Button>
             </div>
             <div className="form-grid">
               <label>
                 Full name
-                <input defaultValue="Joe Ward" />
+                <input value={displayName} disabled readOnly />
               </label>
               <label>
                 Email address
-                <input defaultValue="nicole@example.invalid" />
+                <input value={user?.email || ""} disabled readOnly />
               </label>
               <label>
                 Role
                 <input value={roleLabel} disabled readOnly />
               </label>
             </div>
-            <div className="card-actions">
-              <Button>Save changes</Button>
-            </div>
           </Card>
-          {financials && <Card>
-            <div className="settings-head">
-              <div>
-                <h2>Company information</h2>
-                <p>Details used across reports and invoices.</p>
-              </div>
-            </div>
-            <div className="form-grid">
-              <label>
-                Company name
-                <input defaultValue="Margin Supply Co." />
-              </label>
-              <label>
-                Business number
-                <input defaultValue="81234 5678 RT0001" />
-              </label>
-              <label>
-                Currency
-                <select>
-                  <option>CAD — Canadian Dollar</option>
-                </select>
-              </label>
-              <label>
-                Timezone
-                <select>
-                  <option>Eastern Time (Toronto)</option>
-                </select>
-              </label>
-            </div>
-          </Card>}
-          {financials && <Card className="integration">
-            <div className="qb-large">qb</div>
-            <div>
-              <h2>QuickBooks Online</h2>
-              <p>Accounting and transaction synchronization</p>
-              <span className="connected">
-                <CheckCircle2 /> Connected
-              </span>
-            </div>
-            <div className="sync-info">
-              <small>Last synced</small>
-              <b>{done ? "Just now" : "Today at 9:42 AM"}</b>
-              <span>247 transactions imported</span>
-            </div>
-            <Button className="outline" onClick={sync} disabled={syncing}>
-              <RefreshCw className={syncing ? "spin" : ""} />
-              {syncing ? "Syncing…" : "Sync now"}
-            </Button>
-            <Button className="icon-button">
-              <ExternalLink />
-            </Button>
-          </Card>}
         </div>
       </div>
     </div>
