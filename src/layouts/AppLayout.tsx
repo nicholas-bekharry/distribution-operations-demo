@@ -4,10 +4,9 @@ import {
   BarChart3,
   Bell,
   Boxes,
-  ChevronDown,
-  CircleDollarSign,
   Command,
   LayoutDashboard,
+  LogOut,
   Menu,
   Moon,
   PackageSearch,
@@ -18,20 +17,25 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { customers, orders } from "../mock-data";
+import demoLogo from "../assets/demo-logo.svg";
 import { Button } from "../components/ui";
+import { useAuth, type UserRole } from "../auth";
+import { useCustomers, useOrders } from "../hooks/use-data";
 
 const nav = [
-  ["Dashboard", "/", LayoutDashboard],
-  ["Customers", "/customers", Users],
-  ["Orders", "/orders", ShoppingCart],
-  ["Inventory", "/inventory", Boxes],
-  ["Products", "/products", PackageSearch],
-  ["Profitability", "/profitability", BarChart3],
-  ["Settings", "/settings", Settings],
+  ["Dashboard", "/", LayoutDashboard, ["admin"]],
+  ["Customers", "/customers", Users, ["admin", "sales"]],
+  ["Orders", "/orders", ShoppingCart, ["admin", "sales"]],
+  ["Inventory", "/inventory", Boxes, ["admin", "sales", "warehouse"]],
+  ["Products", "/products", PackageSearch, ["admin", "sales"]],
+  ["Profitability", "/profitability", BarChart3, ["admin"]],
+  ["Settings", "/settings", Settings, ["admin", "sales"]],
 ] as const;
 
 export function AppLayout() {
+  const { displayName, role, roleLabel, signOut } = useAuth();
+  const { data: customers = [] } = useCustomers();
+  const { data: orders = [] } = useOrders();
   const [mobile, setMobile] = useState(false),
     [theme, setTheme] = useState(
       () => localStorage.getItem("theme") || "light",
@@ -39,6 +43,12 @@ export function AppLayout() {
   const [search, setSearch] = useState(""),
     [searchOpen, setSearchOpen] = useState(false);
   const navigate = useNavigate();
+  const initials = displayName
+    .split(/\s|@/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part: string) => part[0]?.toUpperCase())
+    .join("");
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("theme", theme);
@@ -53,18 +63,13 @@ export function AppLayout() {
     <div className="app-shell">
       <aside className={`sidebar ${mobile ? "open" : ""}`}>
         <div className="brand">
-          <span className="brandmark">
-            <CircleDollarSign />
-          </span>
-          <span>
-            Distribution Operations Demo<span className="brand-dot">.</span>
-          </span>
+          <img src={demoLogo} alt="Distribution Operations Demo" />
           <button className="mobile-close" onClick={() => setMobile(false)}>
             <X />
           </button>
         </div>
         <nav>
-          {nav.map(([label, to, Icon]) => (
+          {nav.filter(([, , , roles]) => (roles as readonly UserRole[]).includes(role)).map(([label, to, Icon]) => (
             <Link
               key={to}
               to={to}
@@ -83,20 +88,22 @@ export function AppLayout() {
           ))}
         </nav>
         <div className="sidebar-foot">
-          <div className="sync-mini">
+          {role === "admin" && <div className="sync-mini">
             <span className="status-dot" />
             <div>
               <b>QuickBooks synced</b>
               <small>Today at 9:42 AM</small>
             </div>
-          </div>
+          </div>}
           <div className="user">
-            <span>JW</span>
+            <span>{initials}</span>
             <div>
-              <b>Joe Ward</b>
-              <small>Owner</small>
+              <b title={displayName}>{displayName}</b>
+              <small>{roleLabel}</small>
             </div>
-            <ChevronDown />
+            <button className="user-signout" type="button" onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
+              <LogOut />
+            </button>
           </div>
         </div>
       </aside>

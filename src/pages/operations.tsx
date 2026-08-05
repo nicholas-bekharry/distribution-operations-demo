@@ -25,10 +25,13 @@ import {
   PageHeader,
   Spinner,
 } from "../components/ui";
-import { useOrders, useProducts } from "../hooks/use-data";
+import { useAddInventoryLot, useOrders, useProducts } from "../hooks/use-data";
 import { date, money } from "../utils/format";
+import { useAuth } from "../auth";
 
 export function InventoryPage() {
+  const { role, can } = useAuth();
+  const financials = can("view_financials");
   const { data: products, isLoading } = useProducts(),
     [q, setQ] = useState(""),
     [stock, setStock] = useState("All");
@@ -50,18 +53,18 @@ export function InventoryPage() {
         eyebrow="Operations"
         title="Inventory"
         description="Monitor stock levels, FIFO valuation, and replenishment needs."
-        action={
+        action={role !== "sales" ? (
           <Link to="/inventory/new" className="button">
             <PackagePlus /> Add inventory purchase
           </Link>
-        }
+        ) : undefined}
       />
       <section className="metrics three">
-        <Metric
+        {financials && <Metric
           label="Inventory value"
           value={money(value)}
           footer="At current FIFO cost"
-        />
+        />}
         <Metric
           label="Units on hand"
           value={(products || [])
@@ -102,10 +105,10 @@ export function InventoryPage() {
                 <th>Category</th>
                 <th>Stock level</th>
                 <th className="num">Available</th>
-                <th className="num">FIFO cost</th>
-                <th className="num">Inventory value</th>
+                {role !== "sales" && <th className="num">FIFO cost</th>}
+                {financials && <th className="num">Inventory value</th>}
                 <th className="num">Avg. selling price</th>
-                <th className="num">Margin</th>
+                {financials && <th className="num">Margin</th>}
               </tr>
             </thead>
             <tbody>
@@ -127,14 +130,14 @@ export function InventoryPage() {
                     {p.stock}
                     <small> units</small>
                   </td>
-                  <td className="num">{money(p.fifoCost, 2)}</td>
-                  <td className="num">{money(p.stock * p.fifoCost)}</td>
+                  {role !== "sales" && <td className="num">{money(p.fifoCost, 2)}</td>}
+                  {financials && <td className="num">{money(p.stock * p.fifoCost)}</td>}
                   <td className="num">{money(p.avgPrice, 2)}</td>
-                  <td className="num">
+                  {financials && <td className="num">
                     <Margin
                       value={((p.avgPrice - p.fifoCost) / p.avgPrice) * 100}
                     />
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
@@ -155,7 +158,8 @@ const purchaseSchema = z.object({
 type PurchaseForm = z.infer<typeof purchaseSchema>;
 export function AddPurchasePage() {
   const { data: products = [] } = useProducts(),
-    [created, setCreated] = useState<PurchaseForm | null>(null);
+    [created, setCreated] = useState<PurchaseForm | null>(null),
+    addInventoryLot = useAddInventoryLot();
   const {
     register,
     handleSubmit,
@@ -217,7 +221,7 @@ export function AddPurchasePage() {
         title="Add inventory purchase"
         description="Record a purchase and create a new FIFO inventory lot."
       />
-      <form onSubmit={handleSubmit(setCreated)}>
+      <form onSubmit={handleSubmit(async (input) => { await addInventoryLot.mutateAsync(input); setCreated(input) })}>
         <Card className="form-card">
           <div className="form-section">
             <div className="form-icon">
@@ -455,6 +459,8 @@ export function ProfitabilityPage() {
 }
 
 export function ProductsPage() {
+  const { can } = useAuth();
+  const financials = can("view_financials");
   const { data: products = [], isLoading } = useProducts();
   if (isLoading) return <Spinner />;
   return (
@@ -490,12 +496,12 @@ export function ProductsPage() {
                 <dt>Sell price</dt>
                 <dd>{money(p.avgPrice, 2)}</dd>
               </span>
-              <span>
+              {financials && <span>
                 <dt>Margin</dt>
                 <dd className="profit">
                   {(((p.avgPrice - p.fifoCost) / p.avgPrice) * 100).toFixed(1)}%
                 </dd>
-              </span>
+              </span>}
             </dl>
           </Card>
         ))}
@@ -505,6 +511,8 @@ export function ProductsPage() {
 }
 
 export function SettingsPage() {
+  const { can, roleLabel } = useAuth();
+  const financials = can("view_financials");
   const [syncing, setSyncing] = useState(false),
     [done, setDone] = useState(false);
   const sync = () => {
@@ -527,12 +535,12 @@ export function SettingsPage() {
           <a className="active">
             <UserRound /> Profile
           </a>
-          <a>
+          {financials && <a>
             <Boxes /> Company
-          </a>
-          <a>
+          </a>}
+          {financials && <a>
             <RefreshCw /> Integrations
-          </a>
+          </a>}
           <a>
             <SlidersHorizontal /> Preferences
           </a>
@@ -564,14 +572,14 @@ export function SettingsPage() {
               </label>
               <label>
                 Role
-                <input defaultValue="Owner / Administrator" disabled />
+                <input value={roleLabel} disabled readOnly />
               </label>
             </div>
             <div className="card-actions">
               <Button>Save changes</Button>
             </div>
           </Card>
-          <Card>
+          {financials && <Card>
             <div className="settings-head">
               <div>
                 <h2>Company information</h2>
@@ -600,8 +608,8 @@ export function SettingsPage() {
                 </select>
               </label>
             </div>
-          </Card>
-          <Card className="integration">
+          </Card>}
+          {financials && <Card className="integration">
             <div className="qb-large">qb</div>
             <div>
               <h2>QuickBooks Online</h2>
@@ -622,7 +630,7 @@ export function SettingsPage() {
             <Button className="icon-button">
               <ExternalLink />
             </Button>
-          </Card>
+          </Card>}
         </div>
       </div>
     </div>

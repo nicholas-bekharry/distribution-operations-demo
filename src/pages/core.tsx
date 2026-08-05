@@ -34,10 +34,10 @@ import {
   PageHeader,
   Spinner,
 } from "../components/ui";
-import { useCustomers, useOrders, useProducts } from "../hooks/use-data";
+import { useCustomerNotes, useCustomers, useOrders, useProducts, useSaveCustomerNotes } from "../hooks/use-data";
 import { orderTotals, products as allProducts } from "../mock-data";
 import { date, money } from "../utils/format";
-import type { CustomerNote } from "../types";
+import { useAuth } from "../auth";
 
 const chartData = [
   { m: "Feb", revenue: 31, profit: 12 },
@@ -55,6 +55,8 @@ const chartData = [
 ];
 
 export function DashboardPage() {
+  const { displayName } = useAuth();
+  const firstName = displayName.trim().split(/[\s@]/)[0] || "there";
   const { data: orders, isLoading, isError } = useOrders(),
     { data: customers } = useCustomers();
   if (isLoading) return <Spinner />;
@@ -63,7 +65,7 @@ export function DashboardPage() {
     <div className="page">
       <PageHeader
         eyebrow="Overview / January 2026"
-        title="Welcome, Joe"
+        title={`Welcome, ${firstName}`}
         description="Here’s how your business is performing this month."
         action={
           <Button className="outline">
@@ -210,6 +212,8 @@ function OrdersTable({
   orders: NonNullable<ReturnType<typeof useOrders>["data"]>;
   customers: NonNullable<ReturnType<typeof useCustomers>["data"]>;
 }) {
+  const { can } = useAuth();
+  const financials = can("view_financials");
   return (
     <div className="table-scroll">
       <table>
@@ -220,8 +224,8 @@ function OrdersTable({
             <th>Date</th>
             <th>Status</th>
             <th className="num">Revenue</th>
-            <th className="num">Profit</th>
-            <th className="num">Margin</th>
+            {financials && <th className="num">Profit</th>}
+            {financials && <th className="num">Margin</th>}
             <th />
           </tr>
         </thead>
@@ -258,12 +262,12 @@ function OrdersTable({
                 <td className="num">
                   <MoneyCell value={t.revenue} />
                 </td>
-                <td className="num profit">
+                {financials && <td className="num profit">
                   <MoneyCell value={t.profit} />
-                </td>
-                <td className="num">
+                </td>}
+                {financials && <td className="num">
                   <Margin value={t.margin} />
-                </td>
+                </td>}
                 <td>
                   <MoreHorizontal />
                 </td>
@@ -277,6 +281,8 @@ function OrdersTable({
 }
 
 export function CustomersPage() {
+  const { can } = useAuth();
+  const financials = can("view_financials");
   const { data: customers, isLoading, isError } = useCustomers(),
     { data: orders = [] } = useOrders(),
     [query, setQuery] = useState("");
@@ -358,10 +364,10 @@ export function CustomersPage() {
                   <small>Revenue</small>
                   <b>{money(totals.r)}</b>
                 </span>
-                <span>
+                {financials && <span>
                   <small>Profit</small>
                   <b className="profit">{money(totals.p)}</b>
-                </span>
+                </span>}
               </div>
             </Link>
           );
@@ -379,6 +385,8 @@ export function CustomersPage() {
 }
 
 export function CustomerDetailPage() {
+  const { can } = useAuth();
+  const financials = can("view_financials");
   const { customerId } = useParams({ from: "/customers/$customerId" }),
     { data: customers, isLoading } = useCustomers(),
     { data: orders = [] } = useOrders(),
@@ -413,7 +421,7 @@ export function CustomerDetailPage() {
           </>
         }
       />
-      <section className="metrics four">
+      <section className={`metrics ${financials ? "four" : "two"}`}>
         <Metric
           label="Total orders"
           value={String(co.length)}
@@ -424,13 +432,13 @@ export function CustomerDetailPage() {
           value={money(total.revenue)}
           footer="All time"
         />
-        <Metric label="FIFO cost" value={money(total.cost)} footer="All time" />
-        <Metric
+        {financials && <Metric label="FIFO cost" value={money(total.cost)} footer="All time" />}
+        {financials && <Metric
           label="Gross profit"
           value={money(total.profit)}
           intent="positive"
           footer={`${total.revenue ? ((total.profit / total.revenue) * 100).toFixed(1) : 0}% margin`}
-        />
+        />}
       </section>
       <div className="tabs">
         {["Overview", "Orders", "Products purchased"].map((x) => (
@@ -446,7 +454,7 @@ export function CustomerDetailPage() {
       {tab === "Overview" ? (
         <>
           <div className="details-grid">
-            <Card>
+            {financials && <Card>
               <h2>Company information</h2>
               <dl>
                 <dt>Email</dt>
@@ -458,7 +466,7 @@ export function CustomerDetailPage() {
                 <dt>Customer since</dt>
                 <dd>{date(c.since, true)}</dd>
               </dl>
-            </Card>
+            </Card>}
             <Card>
               <h2>Profitability snapshot</h2>
               <div className="snapshot">
@@ -480,41 +488,20 @@ export function CustomerDetailPage() {
           <OrdersTable orders={co} customers={customers || []} />
         </Card>
       ) : (
-        <PurchasedProducts orders={co} />
+        <PurchasedProducts orders={co} showFinancials={financials} />
       )}
     </div>
   );
 }
 
 function CustomerNotes({ customerId }: { customerId: string }) {
-  const storageKey = `margin-customer-notes-${customerId}`;
-  const [notes, setNotes] = useState<CustomerNote[]>(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      return saved ? (JSON.parse(saved) as CustomerNote[]) : [];
-    } catch {
-      return [];
-    }
-  });
+  const { data: notes = [] } = useCustomerNotes(customerId);
+  const saveNote = useSaveCustomerNotes(customerId);
   const [body, setBody] = useState("");
-
-  const updateNotes = (next: CustomerNote[]) => {
-    setNotes(next);
-    localStorage.setItem(storageKey, JSON.stringify(next));
-  };
   const addNote = () => {
     const text = body.trim();
     if (!text) return;
-    updateNotes([
-      {
-        id: crypto.randomUUID(),
-        customerId,
-        body: text,
-        createdAt: new Date().toISOString(),
-        author: "Nicole Santos",
-      },
-      ...notes,
-    ]);
+    saveNote.mutate({ type: "add", body: text });
     setBody("");
   };
 
@@ -575,7 +562,7 @@ function CustomerNotes({ customerId }: { customerId: string }) {
                 aria-label="Delete note"
                 title="Delete note"
                 onClick={() =>
-                  updateNotes(notes.filter((item) => item.id !== note.id))
+                  saveNote.mutate({ type: "delete", id: note.id })
                 }
               >
                 <Trash2 />
@@ -600,8 +587,10 @@ function CustomerNotes({ customerId }: { customerId: string }) {
 
 function PurchasedProducts({
   orders,
+  showFinancials,
 }: {
   orders: NonNullable<ReturnType<typeof useOrders>["data"]>;
+  showFinancials: boolean;
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
   const rows = allProducts
@@ -634,7 +623,11 @@ function PurchasedProducts({
       <div className="card-head purchased-products-head">
         <div>
           <h2>Products purchased</h2>
-          <p>Click a product to see every purchase and its FIFO cost layers.</p>
+          <p>
+            {showFinancials
+              ? "Click a product to see every purchase and its FIFO cost layers."
+              : "Click a product to see every purchase and the price paid."}
+          </p>
         </div>
       </div>
       <table>
@@ -645,7 +638,7 @@ function PurchasedProducts({
             <th className="num">Purchases</th>
             <th className="num">Units purchased</th>
             <th className="num">Avg. paid price</th>
-            <th className="num">FIFO cost</th>
+            {showFinancials && <th className="num">FIFO cost</th>}
           </tr>
         </thead>
         <tbody>
@@ -674,11 +667,11 @@ function PurchasedProducts({
                   <td className="num">{purchases.length}</td>
                   <td className="num">{qty}</td>
                   <td className="num">{money(paid / qty, 2)}</td>
-                  <td className="num">{money(cost, 2)}</td>
+                  {showFinancials && <td className="num">{money(cost, 2)}</td>}
                 </tr>
                 {open && (
                   <tr className="product-history-row">
-                    <td colSpan={6}>
+                    <td colSpan={showFinancials ? 6 : 5}>
                       <div className="purchase-history">
                         {purchases
                           .sort(
@@ -709,10 +702,10 @@ function PurchasedProducts({
                                     <div><dt>Quantity</dt><dd>{item.quantity}</dd></div>
                                     <div><dt>Price paid</dt><dd>{money(item.unitPrice, 2)} / unit</dd></div>
                                     <div><dt>Total paid</dt><dd>{money(item.quantity * item.unitPrice, 2)}</dd></div>
-                                    <div><dt>FIFO cost</dt><dd>{money(lineCost, 2)}</dd></div>
+                                    {showFinancials && <div><dt>FIFO cost</dt><dd>{money(lineCost, 2)}</dd></div>}
                                   </dl>
                                 </div>
-                                <div className="fifo-box">
+                                {showFinancials && <div className="fifo-box">
                                   <div className="fifo-title">
                                     <b>FIFO cost breakdown</b>
                                     <span>Oldest inventory consumed first</span>
@@ -734,7 +727,7 @@ function PurchasedProducts({
                                       <b>{money(lineCost, 2)}</b>
                                     </div>
                                   </div>
-                                </div>
+                                </div>}
                               </section>
                             );
                           })}
@@ -796,6 +789,8 @@ export function OrdersPage() {
 }
 
 export function OrderDetailPage() {
+  const { can } = useAuth();
+  const financials = can("view_financials");
   const { orderId } = useParams({ from: "/orders/$orderId" }),
     { data: orders, isLoading } = useOrders(),
     { data: customers = [] } = useCustomers(),
@@ -826,20 +821,20 @@ export function OrderDetailPage() {
           </>
         }
       />
-      <section className="metrics four">
+      <section className={`metrics ${financials ? "four" : "one"}`}>
         <Metric label="Revenue" value={money(t.revenue)} />
-        <Metric label="FIFO cost" value={money(t.cost)} />
-        <Metric
+        {financials && <Metric label="FIFO cost" value={money(t.cost)} />}
+        {financials && <Metric
           label="Gross profit"
           value={money(t.profit)}
           intent="positive"
-        />
-        <Metric label="Profit margin" value={`${t.margin.toFixed(1)}%`} />
+        />}
+        {financials && <Metric label="Profit margin" value={`${t.margin.toFixed(1)}%`} />}
       </section>
       <Card className="table-card order-items">
         <div className="card-head">
           <div>
-            <h2>Products & FIFO cost</h2>
+            <h2>{financials ? "Products & FIFO cost" : "Products"}</h2>
             <p>
               {o.items.length} products ·{" "}
               {o.items.reduce((a, x) => a + x.quantity, 0)} total units
@@ -857,9 +852,9 @@ export function OrderDetailPage() {
                 <th className="num">Quantity</th>
                 <th className="num">Selling price</th>
                 <th className="num">Revenue</th>
-                <th className="num">FIFO cost</th>
-                <th className="num">Profit</th>
-                <th className="num">Margin</th>
+                {financials && <th className="num">FIFO cost</th>}
+                {financials && <th className="num">Profit</th>}
+                {financials && <th className="num">Margin</th>}
               </tr>
             </thead>
             <tbody>
@@ -897,13 +892,13 @@ export function OrderDetailPage() {
                         <small>/ unit</small>
                       </td>
                       <td className="num">{money(rev)}</td>
-                      <td className="num">{money(cost)}</td>
-                      <td className="num profit">{money(rev - cost)}</td>
-                      <td className="num">
+                      {financials && <td className="num">{money(cost)}</td>}
+                      {financials && <td className="num profit">{money(rev - cost)}</td>}
+                      {financials && <td className="num">
                         <Margin value={((rev - cost) / rev) * 100} />
-                      </td>
+                      </td>}
                     </tr>
-                    {open && (
+                    {open && financials && (
                       <tr className="fifo-row" key={`${i.productId}-fifo`}>
                         <td colSpan={7}>
                           <div className="fifo-box">

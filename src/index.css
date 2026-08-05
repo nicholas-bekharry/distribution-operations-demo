@@ -47,6 +47,127 @@ body {
   background: var(--bg);
   color: var(--text);
 }
+.auth-page {
+  min-height: 100vh;
+  max-width: none;
+  display: grid;
+  place-items: center;
+  padding: 32px 20px;
+  background:
+    radial-gradient(circle at 15% 15%, #2563eb1a, transparent 30%),
+    radial-gradient(circle at 85% 85%, #4f46e51c, transparent 32%),
+    var(--bg);
+}
+.auth-card {
+  width: min(100%, 430px);
+  padding: 34px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 24px 70px #1018281a;
+}
+.auth-logo {
+  display: block;
+  width: 190px;
+  height: 92px;
+  object-fit: contain;
+  margin: -12px auto 12px;
+}
+.auth-heading {
+  text-align: center;
+  margin-bottom: 26px;
+}
+.auth-heading > span {
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.auth-heading h1 {
+  margin: 8px 0 6px;
+  font-size: 29px;
+  letter-spacing: -.03em;
+}
+.auth-heading p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.auth-form,
+.auth-form label {
+  display: flex;
+  flex-direction: column;
+}
+.auth-form { gap: 18px; }
+.auth-form label {
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.auth-input { position: relative; }
+.auth-input svg {
+  position: absolute;
+  width: 17px;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+.auth-input input {
+  width: 100%;
+  height: 45px;
+  padding: 0 13px 0 41px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+}
+.auth-input input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+.auth-submit {
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 700;
+}
+.auth-alert {
+  padding: 11px 12px;
+  border: 1px solid color-mix(in srgb, var(--red) 35%, transparent);
+  border-radius: 7px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.auth-footnote {
+  display: block;
+  margin-top: 24px;
+  color: var(--muted);
+  text-align: center;
+}
+.auth-loading {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--muted);
+}
+.auth-loading span {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--border);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: auth-spin .7s linear infinite;
+}
+@keyframes auth-spin { to { transform: rotate(360deg); } }
 button,
 input,
 select {
@@ -83,29 +204,18 @@ button:disabled {
   z-index: 30;
 }
 .brand {
-  height: 72px;
+  height: 104px;
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 0 10px;
-  color: #fff;
-  font-weight: 700;
-  font-size: calc(20px * 1.18);
-  letter-spacing: -0.4px;
+  padding: 12px 8px;
+  position: relative;
 }
-.brandmark {
-  display: grid;
-  place-items: center;
-  width: 31px;
-  height: 31px;
-  border-radius: 8px;
-  background: #6259e8;
-}
-.brandmark svg {
-  width: 19px;
-}
-.brand-dot {
-  color: #8b83ff;
+.brand > img {
+  display: block;
+  width: 100%;
+  height: 80px;
+  object-fit: contain;
+  border-radius: 6px;
 }
 .sidebar nav {
   display: flex;
@@ -195,6 +305,26 @@ button:disabled {
 .user > svg {
   width: 14px;
 }
+.user b {
+  max-width: 115px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.user-signout {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #9aa5b7;
+}
+.user-signout:hover { background: #242c3b; color: #fff; }
+.user-signout svg { width: 15px; }
 .main-wrap {
   margin-left: 244px;
   min-height: 100vh;
@@ -414,6 +544,13 @@ main {
 }
 .metrics.three {
   grid-template-columns: repeat(3, 1fr);
+}
+.metrics.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+.metrics.one {
+  grid-template-columns: minmax(220px, 1fr);
+  max-width: 360px;
 }
 .metric {
   padding: 18px 19px;

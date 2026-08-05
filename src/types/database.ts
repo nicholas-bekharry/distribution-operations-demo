@@ -1,0 +1,184 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string;
+          full_name: string;
+          role: "admin" | "sales" | "warehouse";
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id: string;
+          full_name?: string;
+          role?: "admin" | "sales" | "warehouse";
+        };
+        Update: {
+          full_name?: string;
+          role?: "admin" | "sales" | "warehouse";
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      customers: {
+        Row: {
+          id: string;
+          name: string;
+          location: string;
+          email: string;
+          phone: string;
+          since: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          location?: string;
+          email: string;
+          phone?: string;
+          since?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["customers"]["Insert"]>;
+        Relationships: [];
+      };
+      products: {
+        Row: {
+          id: string;
+          name: string;
+          sku: string;
+          category: string;
+          reorder_point: number;
+          average_price: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          sku: string;
+          category: string;
+          reorder_point?: number;
+          average_price?: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["products"]["Insert"]>;
+        Relationships: [];
+      };
+      inventory_lots: {
+        Row: {
+          id: string;
+          product_id: string;
+          purchased_at: string;
+          original_quantity: number;
+          remaining_quantity: number;
+          unit_cost: number;
+          supplier: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          product_id: string;
+          purchased_at: string;
+          original_quantity: number;
+          remaining_quantity: number;
+          unit_cost: number;
+          supplier: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["inventory_lots"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      orders: {
+        Row: {
+          id: string;
+          number: string;
+          customer_id: string;
+          ordered_at: string;
+          status: "Paid" | "Pending" | "Overdue";
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          number: string;
+          customer_id: string;
+          ordered_at?: string;
+          status?: "Paid" | "Pending" | "Overdue";
+        };
+        Update: Partial<Database["public"]["Tables"]["orders"]["Insert"]>;
+        Relationships: [];
+      };
+      order_items: {
+        Row: {
+          id: string;
+          order_id: string;
+          product_id: string;
+          quantity: number;
+          unit_price: number;
+        };
+        Insert: {
+          id?: string;
+          order_id: string;
+          product_id: string;
+          quantity: number;
+          unit_price: number;
+        };
+        Update: Partial<Database["public"]["Tables"]["order_items"]["Insert"]>;
+        Relationships: [];
+      };
+      fifo_consumptions: {
+        Row: {
+          id: string;
+          order_item_id: string;
+          inventory_lot_id: string;
+          label: string;
+          quantity: number;
+          unit_cost: number;
+        };
+        Insert: {
+          id?: string;
+          order_item_id: string;
+          inventory_lot_id: string;
+          label: string;
+          quantity: number;
+          unit_cost: number;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["fifo_consumptions"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      customer_notes: {
+        Row: {
+          id: string;
+          customer_id: string;
+          body: string;
+          author: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          customer_id: string;
+          body: string;
+          author: string;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["customer_notes"]["Insert"]
+        >;
+        Relationships: [];
+      };
+    };
+    Views: Record<string, never>;
+    Functions: Record<string, never>;
+    Enums: Record<string, never>;
+    CompositeTypes: Record<string, never>;
+  };
+};
