@@ -2269,6 +2269,10 @@ td small {
 .modal-head p { margin: 0; color: var(--muted); }
 .modal-card .form-actions { margin-top: 24px; }
 .form-error { margin-top: 16px; padding: 11px 13px; border-radius: 8px; color: var(--red); background: var(--red-soft); font-size: 14px; }
+.fifo-pending { display: flex; align-items: flex-start; gap: 11px; margin: -5px 0 20px; padding: 13px 15px; border: 1px solid color-mix(in srgb, var(--amber) 30%, var(--border)); border-radius: 10px; color: var(--amber); background: var(--amber-soft); }
+.fifo-pending svg { width: 19px; height: 19px; margin-top: 1px; flex: 0 0 auto; }
+.fifo-pending div { display: flex; flex-direction: column; gap: 2px; }
+.fifo-pending span { color: var(--text); font-size: 13px; }
 
 /* Public legal documents */
 .legal-page { min-height: 100vh; color: var(--text); background: var(--bg); }

@@ -45,6 +45,8 @@ Before submission, verify both URLs in a private browser window and confirm that
 
 The recommended data path is **QuickBooks Online → n8n → Supabase → this app**. QuickBooks remains the accounting system of record; the browser app should never receive QuickBooks credentials or a Supabase service-role key.
 
+In this installation, inventory purchases/FIFO lots may be entered manually when QuickBooks lacks reliable purchase-lot details. Invoices can sync first; adding or editing a dated lot later automatically rebuilds FIFO for eligible invoices. Use a documented opening-balance cutover date so older invoices do not consume current opening inventory.
+
 For the production-ready queue, webhook, CDC, deletion, and FIFO workflow, follow the complete [`n8n/README.md`](n8n/README.md). Ready-to-paste Code node scripts are in [`n8n/code`](n8n/code).
 
 ### 1. Create the credentials

@@ -10,6 +10,7 @@ import {
   YAxis,
 } from "recharts";
 import {
+  AlertTriangle,
   ArrowLeft,
   ChevronDown,
   ChevronRight,
@@ -785,7 +786,8 @@ export function OrderDetailPage() {
   const o = orders?.find((x) => x.id === orderId);
   if (!o) return <ErrorState />;
   const c = customers.find((x) => x.id === o.customerId),
-    t = orderTotals(o);
+    t = orderTotals(o),
+    unallocated = o.items.reduce((sum, item) => sum + Math.max(0, item.quantity - item.fifo.reduce((lotSum, lot) => lotSum + lot.quantity, 0)), 0);
   return (
     <div className="page">
       <Link className="back" to="/orders">
@@ -806,6 +808,10 @@ export function OrderDetailPage() {
           </>
         }
       />
+      {financials && unallocated > 0 && <div className="fifo-pending" role="status">
+        <AlertTriangle />
+        <div><b>FIFO cost pending for {unallocated} {unallocated === 1 ? "unit" : "units"}</b><span>This invoice is saved. Add a dated inventory purchase later and its cost will be allocated automatically.</span></div>
+      </div>}
       <section className={`metrics ${financials ? "four" : "one"}`}>
         <Metric label="Revenue" value={money(t.revenue)} />
         {financials && <Metric label="FIFO cost" value={money(t.cost)} />}
