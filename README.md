@@ -45,6 +45,8 @@ Before submission, verify both URLs in a private browser window and confirm that
 
 The recommended data path is **QuickBooks Online → n8n → Supabase → this app**. QuickBooks remains the accounting system of record; the browser app should never receive QuickBooks credentials or a Supabase service-role key.
 
+For the production-ready queue, webhook, CDC, deletion, and FIFO workflow, follow the complete [`n8n/README.md`](n8n/README.md). Ready-to-paste Code node scripts are in [`n8n/code`](n8n/code).
+
 ### 1. Create the credentials
 
 1. In the [Intuit Developer dashboard](https://developer.intuit.com/), create an app with the **Accounting** scope. Start with an Intuit sandbox company.

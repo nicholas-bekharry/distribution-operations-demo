@@ -9,15 +9,15 @@ const db = () => {
 }
 
 async function fetchCustomers(): Promise<Customer[]> {
-  const { data, error } = await db().from('customers').select('*').order('name')
+  const { data, error } = await db().from('customers').select('*').eq('active', true).order('name')
   if (error) throw error
   return data.map((row) => ({ id: row.id, name: row.name, location: row.location, email: row.email, phone: row.phone, since: row.since }))
 }
 
 async function fetchProducts(): Promise<Product[]> {
   const [productResult, lotResult] = await Promise.all([
-    db().from('products').select('*').order('name'),
-    db().from('inventory_lots').select('product_id, remaining_quantity, unit_cost').gt('remaining_quantity', 0),
+    db().from('products').select('*').eq('active', true).order('name'),
+    db().from('inventory_lots').select('product_id, remaining_quantity, unit_cost').eq('active', true).gt('remaining_quantity', 0),
   ])
   if (productResult.error) throw productResult.error
   if (lotResult.error) throw lotResult.error
@@ -25,19 +25,19 @@ async function fetchProducts(): Promise<Product[]> {
     const lots = lotResult.data.filter((lot) => lot.product_id === row.id)
     const stock = lots.reduce((sum, lot) => sum + lot.remaining_quantity, 0)
     const value = lots.reduce((sum, lot) => sum + lot.remaining_quantity * lot.unit_cost, 0)
-    return { id: row.id, name: row.name, sku: row.sku, category: row.category, stock, reorderPoint: row.reorder_point, fifoCost: stock ? value / stock : 0, avgPrice: row.average_price }
+    return { id: row.id, name: row.name, description: row.description, sku: row.sku, category: row.category, stock, reorderPoint: row.reorder_point, fifoCost: stock ? value / stock : 0, avgPrice: row.average_price }
   })
 }
 
 async function fetchInventory(): Promise<InventoryLot[]> {
-  const { data, error } = await db().from('inventory_lots').select('*').order('purchased_at')
+  const { data, error } = await db().from('inventory_lots').select('*').eq('active', true).order('purchased_at')
   if (error) throw error
   return data.map((row) => ({ id: row.id, productId: row.product_id, purchasedAt: row.purchased_at, originalQuantity: row.original_quantity, remainingQuantity: row.remaining_quantity, unitCost: row.unit_cost, supplier: row.supplier }))
 }
 
 async function fetchOrders(role: UserRole): Promise<Order[]> {
   const [orderResult, itemResult, fifoResult] = await Promise.all([
-    db().from('orders').select('*').order('ordered_at', { ascending: false }),
+    db().from('orders').select('*').is('deleted_at', null).order('ordered_at', { ascending: false }),
     db().from('order_items').select('*'),
     role === 'admin' ? db().from('fifo_consumptions').select('*') : Promise.resolve({ data: [], error: null }),
   ])

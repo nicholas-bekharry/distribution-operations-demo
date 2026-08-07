@@ -16,6 +16,7 @@ export type FIFOConsumption = {
 export type Product = {
   id: string;
   name: string;
+  description: string;
   sku: string;
   category: string;
   stock: number;

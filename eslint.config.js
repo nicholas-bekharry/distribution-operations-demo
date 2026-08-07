@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // n8n Code node snippets intentionally use n8n's top-level return syntax.
+  globalIgnores(['dist', 'n8n/code/*.js']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

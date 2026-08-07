@@ -38,6 +38,10 @@ export type Database = {
           phone: string;
           since: string;
           created_at: string;
+          active: boolean;
+          deleted_at: string | null;
+          qbo_updated_at: string | null;
+          qbo_sync_token: string | null;
         };
         Insert: {
           id?: string;
@@ -46,6 +50,10 @@ export type Database = {
           email: string;
           phone?: string;
           since?: string;
+          active?: boolean;
+          deleted_at?: string | null;
+          qbo_updated_at?: string | null;
+          qbo_sync_token?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["customers"]["Insert"]>;
         Relationships: [];
@@ -54,19 +62,29 @@ export type Database = {
         Row: {
           id: string;
           name: string;
+          description: string;
           sku: string;
           category: string;
           reorder_point: number;
           average_price: number;
           created_at: string;
+          active: boolean;
+          deleted_at: string | null;
+          qbo_updated_at: string | null;
+          qbo_sync_token: string | null;
         };
         Insert: {
           id?: string;
           name: string;
+          description?: string;
           sku: string;
           category: string;
           reorder_point?: number;
           average_price?: number;
+          active?: boolean;
+          deleted_at?: string | null;
+          qbo_updated_at?: string | null;
+          qbo_sync_token?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["products"]["Insert"]>;
         Relationships: [];
@@ -81,6 +99,11 @@ export type Database = {
           unit_cost: number;
           supplier: string;
           created_at: string;
+          active: boolean;
+          deleted_at: string | null;
+          qbo_purchase_id: string | null;
+          qbo_updated_at: string | null;
+          qbo_sync_token: string | null;
         };
         Insert: {
           id?: string;
@@ -90,6 +113,11 @@ export type Database = {
           remaining_quantity: number;
           unit_cost: number;
           supplier: string;
+          active?: boolean;
+          deleted_at?: string | null;
+          qbo_purchase_id?: string | null;
+          qbo_updated_at?: string | null;
+          qbo_sync_token?: string | null;
         };
         Update: Partial<
           Database["public"]["Tables"]["inventory_lots"]["Insert"]
@@ -104,6 +132,9 @@ export type Database = {
           ordered_at: string;
           status: "Paid" | "Pending" | "Overdue";
           created_at: string;
+          deleted_at: string | null;
+          qbo_updated_at: string | null;
+          qbo_sync_token: string | null;
         };
         Insert: {
           id?: string;
@@ -111,6 +142,9 @@ export type Database = {
           customer_id: string;
           ordered_at?: string;
           status?: "Paid" | "Pending" | "Overdue";
+          deleted_at?: string | null;
+          qbo_updated_at?: string | null;
+          qbo_sync_token?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["orders"]["Insert"]>;
         Relationships: [];

@@ -40,7 +40,8 @@ export function InventoryPage() {
   const rows = (products || []).filter(
     (p) =>
       (p.name.toLowerCase().includes(q.toLowerCase()) ||
-        p.sku.toLowerCase().includes(q.toLowerCase())) &&
+        p.sku.toLowerCase().includes(q.toLowerCase()) ||
+        p.description.toLowerCase().includes(q.toLowerCase())) &&
       (stock === "All" ||
         (stock === "Low"
           ? p.stock < p.reorderPoint
@@ -538,6 +539,10 @@ export function ProductsPage() {
                 {p.sku} · {p.category}
               </p>
             </div>
+            <section className="product-description" aria-label="Product description">
+              <span>Description</span>
+              <p>{p.description || "No description provided."}</p>
+            </section>
             <dl>
               <span>
                 <dt>In stock</dt>
