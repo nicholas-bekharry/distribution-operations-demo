@@ -45,7 +45,7 @@ Before submission, verify both URLs in a private browser window and confirm that
 
 The recommended data path is **QuickBooks Online → n8n → Supabase → this app**. QuickBooks remains the accounting system of record; the browser app should never receive QuickBooks credentials or a Supabase service-role key.
 
-In this installation, inventory purchases/FIFO lots may be entered manually when QuickBooks lacks reliable purchase-lot details. Invoices can sync first; adding or editing a dated lot later automatically rebuilds FIFO for eligible invoices. Use a documented opening-balance cutover date so older invoices do not consume current opening inventory.
+Inventory quantities and FIFO costs are owned by this application. Admin and warehouse users record dated inventory purchases; invoice sales consume those lots oldest-first. QuickBooks continues to supply product metadata and invoices, but `QtyOnHand` is ignored.
 
 For the production-ready queue, webhook, CDC, deletion, and FIFO workflow, follow the complete [`n8n/README.md`](n8n/README.md). Ready-to-paste Code node scripts are in [`n8n/code`](n8n/code).
 
@@ -61,9 +61,8 @@ Create one workflow with a **Manual Trigger** for the first import and a **Sched
 
 1. **Customers:** `QuickBooks Online — Customer — Get Many` → `Edit Fields (Set)` → Supabase upsert into `customers`.
 2. **Products:** `QuickBooks Online — Item — Get Many` → `Filter` to inventory/product items → `Edit Fields (Set)` → Supabase upsert into `products`.
-3. **Inventory purchases:** `QuickBooks Online — Purchase — Get Many` → `Split Out` purchase lines → map product lines → Supabase upsert into `inventory_lots`.
-4. **Invoices:** `QuickBooks Online — Invoice — Get Many` → upsert the invoice into `orders` → `Split Out` its `Line` array → upsert product lines into `order_items`.
-5. **FIFO allocation:** after invoice lines are stored, allocate each sold quantity against the oldest `inventory_lots` with a positive `remaining_quantity`, then create `fifo_consumptions` rows and reduce the lots' remaining quantities.
+3. **Invoices:** `QuickBooks Online — Invoice — Get Many` → normalize → call `sync_quickbooks_invoice`.
+4. **Inventory:** enter opening stock and receipts in the application. Each dated purchase automatically rebuilds FIFO allocations for that product.
 
 Turn on **Return All** where the QuickBooks node offers it, or paginate until no records remain. Use batches of roughly 100–250 records so one large company does not make the workflow time out. The built-in QuickBooks node supports Customers, Items, Invoices, Purchases, and other common entities; use an **HTTP Request** node with the existing QuickBooks credential if an operation or query option is unavailable in the node.
 
@@ -74,8 +73,7 @@ Prefix every QuickBooks ID with the company/realm ID. This avoids collisions if 
 | QuickBooks source  | Supabase destination | Suggested mapping                                                                                                                                                                                                                           |
 | ------------------ | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Customer           | `customers`          | `id = qbo:REALM_ID:customer:Id`, `name = DisplayName`, `email = PrimaryEmailAddr.Address`, `phone = PrimaryPhone.FreeFormNumber`, `location = BillAddr.City + ', ' + BillAddr.CountrySubDivisionCode`, `since = MetaData.CreateTime` date   |
-| Item               | `products`           | `id = qbo:REALM_ID:item:Id`, `name = Name`, `sku = Sku` (fall back to `QBO-Id`), `category = Type`, `reorder_point = ReorderPoint`, `average_price = UnitPrice`                                                                             |
-| Purchase line      | `inventory_lots`     | `id = qbo:REALM_ID:purchase:PurchaseId:LineId`, `product_id` from `ItemRef.value`, `purchased_at = TxnDate`, both quantities initially equal the purchased quantity, `unit_cost = UnitPrice` or `Amount / Qty`, `supplier = EntityRef.name` |
+| Item               | `products`           | `id = qbo:item:Id`, `name = Name`, `sku = Sku` (fall back to `QBO-Id`), `category = Type`, `reorder_point = ReorderPoint`, `average_price = UnitPrice`; `QtyOnHand` is ignored |
 | Invoice            | `orders`             | `id = qbo:REALM_ID:invoice:Id`, `number = DocNumber`, `customer_id` from `CustomerRef.value`, `ordered_at = TxnDate`, status from the rule below                                                                                            |
 | Invoice sales line | `order_items`        | `id = qbo:REALM_ID:invoice:InvoiceId:line:LineId`, `order_id` from the invoice ID, `product_id` from `SalesItemLineDetail.ItemRef.value`, `quantity = Qty`, `unit_price = UnitPrice`                                                        |
 
@@ -138,7 +136,7 @@ Add an **Error Trigger** workflow that sends a Slack/email alert containing the 
 | Customers and customer notes | Yes | Yes | No |
 | Orders and order items | Yes | Yes | No |
 | Products and inventory | Yes | Yes | Yes |
-| Add inventory purchases | Yes | No | Yes |
+| Add inventory | Yes | No | Yes |
 | FIFO costs and profitability | Yes | No | No |
 | Manage user profiles and roles | Yes | No | No |
 

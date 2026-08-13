@@ -73,14 +73,14 @@ export function Metric({
   label: string;
   value: string;
   delta?: string;
-  intent?: "default" | "positive";
+  intent?: "default" | "positive" | "negative";
   footer?: string;
 }) {
   const up = !delta?.startsWith("-");
   return (
     <Card className="metric">
       <div className="metric-label">{label}</div>
-      <div className={cn("metric-value", intent === "positive" && "profit")}>
+      <div className={cn("metric-value", intent === "positive" && "profit", intent === "negative" && "loss")}>
         {value}
       </div>
       {delta && (

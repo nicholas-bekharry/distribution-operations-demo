@@ -7,10 +7,13 @@ import {
   ArrowLeft,
   Boxes,
   Check,
+  Download,
   Filter,
+  History,
   PackagePlus,
   Pencil,
   Search,
+  Trash2,
   UserRound,
   X,
 } from "lucide-react";
@@ -23,10 +26,29 @@ import {
   PageHeader,
   Spinner,
 } from "../components/ui";
-import { useAddInventoryLot, useInventory, useOrders, useProducts, useUpdateInventoryLot } from "../hooks/use-data";
+import { useAddInventoryLot, useDeleteInventoryLot, useInventory, useOrders, useProducts, useUpdateInventoryLot } from "../hooks/use-data";
 import type { InventoryLot, Product } from "../types";
-import { date, money } from "../utils/format";
+import { date, isTodayOrLater, money, torontoDate } from "../utils/format";
 import { useAuth } from "../auth";
+
+type CsvValue = string | number;
+const INVENTORY_PAGE_SIZE = 20;
+const PROFITABILITY_PAGE_SIZE = 20;
+
+function downloadCsv(filename: string, headers: string[], rows: CsvValue[][]) {
+  const escapeCell = (value: CsvValue) => {
+    const raw = String(value);
+    const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replaceAll('"', '""')}"`;
+  };
+  const csv = [headers, ...rows].map((row) => row.map(escapeCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 export function InventoryPage() {
   const { role, can } = useAuth();
@@ -35,7 +57,9 @@ export function InventoryPage() {
     { data: inventory = [] } = useInventory(),
     [q, setQ] = useState(""),
     [stock, setStock] = useState("All"),
-    [editing, setEditing] = useState<InventoryLot | null>(null);
+    [inventoryPage, setInventoryPage] = useState(1),
+    [editing, setEditing] = useState<InventoryLot | null>(null),
+    [historyProduct, setHistoryProduct] = useState<Product | null>(null);
   if (isLoading) return <Spinner />;
   const rows = (products || []).filter(
     (p) =>
@@ -47,6 +71,13 @@ export function InventoryPage() {
           ? p.stock < p.reorderPoint
           : p.stock >= p.reorderPoint)),
   );
+  const inventoryPageCount = Math.max(1, Math.ceil(rows.length / INVENTORY_PAGE_SIZE));
+  const currentInventoryPage = Math.min(inventoryPage, inventoryPageCount);
+  const paginatedRows = rows.slice(
+    (currentInventoryPage - 1) * INVENTORY_PAGE_SIZE,
+    currentInventoryPage * INVENTORY_PAGE_SIZE,
+  );
+  const activeInventory = inventory.filter((lot) => lot.active && !lot.qboPurchaseId);
   const value = (products || []).reduce((a, p) => a + p.stock * p.fifoCost, 0),
     low = (products || []).filter((p) => p.stock < p.reorderPoint).length;
   return (
@@ -54,12 +85,8 @@ export function InventoryPage() {
       <PageHeader
         eyebrow="Operations"
         title="Inventory"
-        description="Monitor stock levels, FIFO valuation, and replenishment needs."
-        action={role !== "sales" ? (
-          <Link to="/inventory/new" className="button">
-            <PackagePlus /> Add inventory purchase
-          </Link>
-        ) : undefined}
+        description="Stock levels and FIFO costs are calculated from inventory purchases entered here."
+        action={can("manage_inventory") ? <Link to="/inventory/new" className="button"><PackagePlus /> Add inventory purchase</Link> : undefined}
       />
       <section className="metrics three">
         {financials && <Metric
@@ -87,10 +114,10 @@ export function InventoryPage() {
             <input
               placeholder="Search products or SKU…"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => { setQ(e.target.value); setInventoryPage(1); }}
             />
           </label>
-          <select value={stock} onChange={(e) => setStock(e.target.value)}>
+          <select value={stock} onChange={(e) => { setStock(e.target.value); setInventoryPage(1); }}>
             <option>All</option>
             <option>Low</option>
             <option>Healthy</option>
@@ -98,6 +125,35 @@ export function InventoryPage() {
           <Button className="outline">
             <Filter /> More filters
           </Button>
+          {financials && <Button className="outline" onClick={() => {
+            const visibleProductIds = new Set(rows.map((product) => product.id));
+            downloadCsv(
+              "inventory-and-purchase-history.csv",
+              ["Product", "SKU", "Category", "Current stock status", "Current available", "Purchase date", "Supplier", "Quantity purchased", "Price paid per unit", "Remaining from purchase", "Purchase status", "Source"],
+              inventory
+                .filter((lot) => lot.active && visibleProductIds.has(lot.productId))
+                .sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt))
+                .map((lot) => {
+                  const product = products?.find((item) => item.id === lot.productId);
+                  return [
+                    product?.name || "Unknown product",
+                    product?.sku || "",
+                    product?.category || "",
+                    product ? (product.stock < product.reorderPoint ? "Low stock" : "In stock") : "Unknown",
+                    product?.stock ?? 0,
+                    lot.purchasedAt.slice(0, 10),
+                    lot.supplier,
+                    lot.originalQuantity,
+                    lot.unitCost.toFixed(2),
+                    lot.remainingQuantity,
+                    lot.remainingQuantity > 0 ? "In stock" : "Fully used",
+                    lot.qboPurchaseId ? "QuickBooks" : "Legacy local record",
+                  ];
+                }),
+            );
+          }}>
+            <Download /> Download inventory history
+          </Button>}
         </div>
         <div className="table-scroll">
           <table>
@@ -109,12 +165,11 @@ export function InventoryPage() {
                 <th className="num">Available</th>
                 {role !== "sales" && <th className="num">FIFO cost</th>}
                 {financials && <th className="num">Inventory value</th>}
-                <th className="num">Avg. selling price</th>
-                {financials && <th className="num">Margin</th>}
+                {financials && <th aria-label="Price history" />}
               </tr>
             </thead>
             <tbody>
-              {rows.map((p) => (
+              {paginatedRows.map((p) => (
                 <tr key={p.id}>
                   <td>
                     <b>{p.name}</b>
@@ -134,16 +189,25 @@ export function InventoryPage() {
                   </td>
                   {role !== "sales" && <td className="num">{money(p.fifoCost, 2)}</td>}
                   {financials && <td className="num">{money(p.stock * p.fifoCost)}</td>}
-                  <td className="num">{money(p.avgPrice, 2)}</td>
                   {financials && <td className="num">
-                    <Margin
-                      value={((p.avgPrice - p.fifoCost) / p.avgPrice) * 100}
-                    />
+                    <Button className="outline compact" onClick={() => setHistoryProduct(p)}>
+                      <History /> Price history
+                    </Button>
                   </td>}
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+        <div className="table-pagination">
+          <span>
+            {rows.length ? `${(currentInventoryPage - 1) * INVENTORY_PAGE_SIZE + 1}–${Math.min(currentInventoryPage * INVENTORY_PAGE_SIZE, rows.length)} of ${rows.length}` : "0 products"}
+          </span>
+          <div>
+            <Button className="outline compact" disabled={currentInventoryPage === 1} onClick={() => setInventoryPage((page) => Math.max(1, page - 1))}>Previous</Button>
+            <span>Page {currentInventoryPage} of {inventoryPageCount}</span>
+            <Button className="outline compact" disabled={currentInventoryPage === inventoryPageCount} onClick={() => setInventoryPage((page) => Math.min(inventoryPageCount, page + 1))}>Next</Button>
+          </div>
         </div>
       </Card>
       {role !== "sales" && (
@@ -151,13 +215,21 @@ export function InventoryPage() {
           <div className="card-head">
             <div>
               <h2>Inventory purchases</h2>
-              <p>Review and correct individual FIFO lots.</p>
+              <p>Application-owned purchase lots are allocated to invoice sales using FIFO by purchase date.</p>
             </div>
+            {financials && <Button className="outline" onClick={() => downloadCsv(
+              "historical-purchase-prices.csv",
+              ["Purchase date", "Product", "SKU", "Supplier", "Original quantity", "Remaining quantity", "Price paid per unit", "Record status", "Source"],
+              activeInventory.slice().sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt)).map((lot) => {
+                const product = products?.find((item) => item.id === lot.productId);
+                return [lot.purchasedAt.slice(0, 10), product?.name || "Unknown product", product?.sku || "", lot.supplier, lot.originalQuantity, lot.remainingQuantity, lot.unitCost.toFixed(2), lot.remainingQuantity > 0 ? "In stock" : "Fully used", lot.qboPurchaseId ? "QuickBooks" : "Legacy local record"];
+              }),
+            )}><Download /> Download price history</Button>}
           </div>
           <div className="table-scroll">
             <table>
-              <thead><tr><th>Purchase date</th><th>Product</th><th>Supplier</th><th className="num">Original</th><th className="num">Remaining</th><th className="num">Unit cost</th><th aria-label="Actions" /></tr></thead>
-              <tbody>{inventory.slice().sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt)).map((lot) => {
+              <thead><tr><th>Purchase date</th><th>Product</th><th>Supplier</th><th className="num">Original</th><th className="num">Remaining</th><th className="num">Unit cost</th>{can("manage_inventory") && <th aria-label="Actions" />}</tr></thead>
+              <tbody>{activeInventory.slice().sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt)).map((lot) => {
                 const product = products?.find((item) => item.id === lot.productId)
                 return <tr key={lot.id}>
                   <td>{date(lot.purchasedAt, true)}</td>
@@ -166,12 +238,19 @@ export function InventoryPage() {
                   <td className="num">{lot.originalQuantity}</td>
                   <td className="num">{lot.remainingQuantity}</td>
                   <td className="num">{money(lot.unitCost, 2)}</td>
-                  <td className="num"><Button className="outline compact" onClick={() => setEditing(lot)}><Pencil /> Edit</Button></td>
+                  {can("manage_inventory") && <td className="num"><Button className="outline compact" onClick={() => setEditing(lot)}><Pencil /> Edit</Button></td>}
                 </tr>
               })}</tbody>
             </table>
           </div>
         </Card>
+      )}
+      {historyProduct && (
+        <PriceHistoryDialog
+          product={historyProduct}
+          lots={activeInventory.filter((lot) => lot.productId === historyProduct.id)}
+          onClose={() => setHistoryProduct(null)}
+        />
       )}
       {editing && <EditPurchaseDialog key={editing.id} lot={editing} products={products || []} onClose={() => setEditing(null)} />}
     </div>
@@ -179,7 +258,7 @@ export function InventoryPage() {
 }
 
 const purchaseSchema = z.object({
-  supplier: z.string().min(2, "Select a supplier"),
+  supplier: z.string().trim().min(2, "Enter a supplier"),
   productId: z.string().min(1, "Select a product"),
   quantity: z.number().int().positive("Enter a valid quantity"),
   cost: z.number().positive("Enter a valid cost"),
@@ -188,210 +267,114 @@ const purchaseSchema = z.object({
 type PurchaseForm = z.infer<typeof purchaseSchema>;
 
 function EditPurchaseDialog({ lot, products, onClose }: { lot: InventoryLot; products: Product[]; onClose: () => void }) {
-  const updateLot = useUpdateInventoryLot()
-  const consumed = lot.originalQuantity - lot.remainingQuantity
+  const updateLot = useUpdateInventoryLot();
+  const deleteLot = useDeleteInventoryLot();
+  const consumed = lot.originalQuantity - lot.remainingQuantity;
   const { register, handleSubmit, formState: { errors } } = useForm<PurchaseForm>({
     resolver: zodResolver(purchaseSchema),
     defaultValues: { supplier: lot.supplier, productId: lot.productId, quantity: lot.originalQuantity, cost: lot.unitCost, purchaseDate: lot.purchasedAt.slice(0, 10) },
-  })
-  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+  });
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="edit-purchase-title">
-      <div className="modal-head"><div><h2 id="edit-purchase-title">Edit inventory purchase</h2><p>Correct the FIFO lot while preserving any units already sold.</p></div><Button className="icon-button" aria-label="Close" onClick={onClose}><X /></Button></div>
-      <form onSubmit={handleSubmit(async (values) => { await updateLot.mutateAsync({ id: lot.id, ...values }); onClose() })}>
+      <div className="modal-head"><div><h2 id="edit-purchase-title">Edit inventory purchase</h2><p>FIFO allocations are recalculated automatically after saving.</p></div><Button className="icon-button" aria-label="Close" onClick={onClose}><X /></Button></div>
+      <form onSubmit={handleSubmit(async (values) => { await updateLot.mutateAsync({ id: lot.id, ...values }); onClose(); })}>
         <div className="form-grid">
           <label>Supplier<input {...register("supplier")} />{errors.supplier && <em>{errors.supplier.message}</em>}</label>
-          <label>Product<select {...register("productId")} aria-disabled={consumed > 0}>{products.map((product) => <option value={product.id} key={product.id}>{product.name} · {product.sku}</option>)}</select>{consumed > 0 && <small>Cannot be changed because this lot has sales.</small>}</label>
-          <label>Original quantity<input type="number" min={Math.max(1, consumed)} {...register("quantity", { valueAsNumber: true })} />{errors.quantity && <em>{errors.quantity.message}</em>}<small>{consumed} units have already been sold.</small></label>
+          <label>Product<select {...register("productId")} disabled={consumed > 0}>{products.map((product) => <option value={product.id} key={product.id}>{product.name} · {product.sku}</option>)}</select>{consumed > 0 && <small>Cannot change after units have been allocated.</small>}</label>
+          <label>Original quantity<input type="number" min={Math.max(1, consumed)} {...register("quantity", { valueAsNumber: true })} />{errors.quantity && <em>{errors.quantity.message}</em>}<small>{consumed} units allocated to invoices.</small></label>
           <label>Cost per unit<input type="number" min="0.01" step="0.01" {...register("cost", { valueAsNumber: true })} />{errors.cost && <em>{errors.cost.message}</em>}</label>
           <label>Purchase date<input type="date" {...register("purchaseDate")} />{errors.purchaseDate && <em>{errors.purchaseDate.message}</em>}</label>
         </div>
-        {updateLot.error && <div className="form-error">{updateLot.error.message}</div>}
-        <div className="form-actions"><Button type="button" className="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={updateLot.isPending}><Check /> {updateLot.isPending ? "Saving…" : "Save changes"}</Button></div>
+        {(updateLot.error || deleteLot.error) && <div className="form-error">{updateLot.error?.message || deleteLot.error?.message}</div>}
+        <div className="form-actions"><Button type="button" className="outline" disabled={deleteLot.isPending} onClick={async () => { if (window.confirm("Delete this inventory purchase? FIFO allocations will be rebuilt.")) { await deleteLot.mutateAsync(lot.id); onClose(); } }}><Trash2 /> Delete</Button><Button type="button" className="outline" onClick={onClose}>Cancel</Button><Button type="submit" disabled={updateLot.isPending}><Check /> {updateLot.isPending ? "Saving…" : "Save changes"}</Button></div>
       </form>
     </section>
-  </div>
+  </div>;
 }
 
 export function AddPurchasePage() {
-  const { data: products = [] } = useProducts(),
-    [created, setCreated] = useState<PurchaseForm | null>(null),
-    addInventoryLot = useAddInventoryLot();
-  const {
-    register,
-    handleSubmit,
-    control,
-    formState: { errors },
-  } = useForm<PurchaseForm>({
+  const { data: products = [] } = useProducts();
+  const addLot = useAddInventoryLot();
+  const [created, setCreated] = useState<PurchaseForm | null>(null);
+  const { register, handleSubmit, control, formState: { errors } } = useForm<PurchaseForm>({
     resolver: zodResolver(purchaseSchema),
-    defaultValues: {
-      supplier: "",
-      productId: "p1",
-      quantity: 500,
-      cost: 12.5,
-      purchaseDate: new Date().toISOString().slice(0, 10),
-    },
+    defaultValues: { supplier: "", productId: "", quantity: 1, cost: 0, purchaseDate: new Date().toISOString().slice(0, 10) },
   });
-  const values = useWatch({ control }),
-    product = products.find((p) => p.id === values.productId);
-  if (created)
-    return (
-      <div className="page narrow">
-        <div className="success-panel">
-          <span>
-            <Check />
-          </span>
-          <h1>Inventory purchase added</h1>
-          <p>A new FIFO lot has been created and is ready to be received.</p>
-          <Card>
-            <div>
-              <small>Product</small>
-              <b>{products.find((p) => p.id === created.productId)?.name}</b>
-            </div>
-            <div>
-              <small>New inventory lot</small>
-              <b>
-                {created.quantity} units × {money(created.cost, 2)}
-              </b>
-            </div>
-            <div>
-              <small>Total value</small>
-              <b>{money(created.quantity * created.cost, 2)}</b>
-            </div>
-            <div>
-              <small>Purchase date</small>
-              <b>{date(created.purchaseDate, true)}</b>
-            </div>
-          </Card>
-          <Link className="button" to="/inventory">
-            Return to inventory
-          </Link>
+  const values = useWatch({ control });
+  const product = products.find((item) => item.id === values.productId);
+  if (created) return <div className="page narrow"><div className="success-panel"><span><Check /></span><h1>Inventory purchase added</h1><p>The FIFO lot was created and all affected invoice costs were recalculated.</p><Card><div><small>Product</small><b>{products.find((item) => item.id === created.productId)?.name}</b></div><div><small>Lot</small><b>{created.quantity} units × {money(created.cost, 2)}</b></div><div><small>Total value</small><b>{money(created.quantity * created.cost, 2)}</b></div><div><small>Purchase date</small><b>{date(created.purchaseDate, true)}</b></div></Card><Link className="button" to="/inventory">Return to inventory</Link></div></div>;
+  return <div className="page narrow">
+    <Link className="back" to="/inventory"><ArrowLeft /> Inventory</Link>
+    <PageHeader title="Add inventory purchase" description="Record received inventory as a dated FIFO cost layer." />
+    <form onSubmit={handleSubmit(async (input) => { await addLot.mutateAsync(input); setCreated(input); })}>
+      <Card className="form-card">
+        <div className="form-section"><div className="form-icon"><Boxes /></div><div><h2>Purchase details</h2><p>The purchase date controls when these units become available for FIFO allocation.</p></div></div>
+        <div className="form-grid">
+          <label>Supplier<input {...register("supplier")} placeholder="Supplier name" />{errors.supplier && <em>{errors.supplier.message}</em>}</label>
+          <label>Product<select {...register("productId")}><option value="">Select a product</option>{products.map((item) => <option value={item.id} key={item.id}>{item.name} · {item.sku}</option>)}</select>{errors.productId && <em>{errors.productId.message}</em>}</label>
+          <label>Quantity<div className="input-suffix"><input type="number" min="1" {...register("quantity", { valueAsNumber: true })} /><span>units</span></div>{errors.quantity && <em>{errors.quantity.message}</em>}</label>
+          <label>Cost per unit<div className="input-prefix"><span>$</span><input type="number" min="0.01" step="0.01" {...register("cost", { valueAsNumber: true })} /><i>CAD</i></div>{errors.cost && <em>{errors.cost.message}</em>}</label>
+          <label>Purchase date<input type="date" {...register("purchaseDate")} />{errors.purchaseDate && <em>{errors.purchaseDate.message}</em>}</label>
+        </div>
+        {product && <div className="lot-preview"><div><span className="lot-icon"><PackagePlus /></span><div><b>FIFO lot preview</b><p>Older dated inventory is consumed first.</p></div></div><dl><div><dt>Product</dt><dd>{product.name}</dd></div><div><dt>Quantity</dt><dd>{values.quantity || 0} units</dd></div><div><dt>Unit cost</dt><dd>{money(values.cost || 0, 2)}</dd></div><div><dt>Total value</dt><dd>{money((values.quantity || 0) * (values.cost || 0), 2)}</dd></div></dl></div>}
+      </Card>
+      {addLot.error && <div className="form-error">{addLot.error.message}</div>}
+      <div className="form-actions"><Link className="button outline" to="/inventory">Cancel</Link><Button type="submit" disabled={addLot.isPending}><Check /> {addLot.isPending ? "Adding…" : "Add inventory purchase"}</Button></div>
+    </form>
+  </div>;
+}
+
+function PriceHistoryDialog({ product, lots, onClose }: { product: Product; lots: InventoryLot[]; onClose: () => void }) {
+  const purchases = lots.slice().sort((a, b) => b.purchasedAt.localeCompare(a.purchasedAt))
+
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+    <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="price-history-title">
+      <div className="modal-head">
+        <div>
+          <h2 id="price-history-title">Purchase price history</h2>
+          <p>{product.name} · {product.sku}</p>
+        </div>
+        <div className="modal-head-actions">
+          <Button className="outline" onClick={() => downloadCsv(
+            `${product.sku.replace(/[^a-z0-9_-]+/gi, "-")}-price-history.csv`,
+            ["Purchase date", "Product", "SKU", "Supplier", "Quantity", "Price paid per unit", "Remaining quantity", "Status", "Source"],
+            purchases.map((lot) => [lot.purchasedAt.slice(0, 10), product.name, product.sku, lot.supplier, lot.originalQuantity, lot.unitCost.toFixed(2), lot.remainingQuantity, lot.remainingQuantity > 0 ? "In stock" : "Fully used", lot.qboPurchaseId ? "QuickBooks" : "Legacy local record"]),
+          )}><Download /> Download CSV</Button>
+          <Button className="icon-button" aria-label="Close" onClick={onClose}><X /></Button>
         </div>
       </div>
-    );
-  return (
-    <div className="page narrow">
-      <Link className="back" to="/inventory">
-        <ArrowLeft /> Inventory
-      </Link>
-      <PageHeader
-        title="Add inventory purchase"
-        description="Record a purchase and create a new FIFO inventory lot."
-      />
-      <form onSubmit={handleSubmit(async (input) => { await addInventoryLot.mutateAsync(input); setCreated(input) })}>
-        <Card className="form-card">
-          <div className="form-section">
-            <div className="form-icon">
-              <Boxes />
-            </div>
-            <div>
-              <h2>Purchase details</h2>
-              <p>Enter the supplier invoice information.</p>
-            </div>
-          </div>
-          <div className="form-grid">
-            <label>
-              Supplier
-              <input {...register("supplier")} placeholder="Supplier name" />
-              {errors.supplier && <em>{errors.supplier.message}</em>}
-            </label>
-            <label>
-              Product
-              <select {...register("productId")}>
-                {products.map((p) => (
-                  <option value={p.id} key={p.id}>
-                    {p.name} · {p.sku}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Quantity
-              <div className="input-suffix">
-                <input
-                  type="number"
-                  {...register("quantity", { valueAsNumber: true })}
-                />
-                <span>units</span>
-              </div>
-              {errors.quantity && <em>{errors.quantity.message}</em>}
-            </label>
-            <label>
-              Cost per unit
-              <div className="input-prefix">
-                <span>$</span>
-                <input
-                  type="number"
-                  step=".01"
-                  {...register("cost", { valueAsNumber: true })}
-                />
-                <i>CAD</i>
-              </div>
-              {errors.cost && <em>{errors.cost.message}</em>}
-            </label>
-            <label>
-              Purchase date
-              <input type="date" {...register("purchaseDate")} />
-            </label>
-          </div>
-          {product && (
-            <div className="lot-preview">
-              <div>
-                <span className="lot-icon">
-                  <PackagePlus />
-                </span>
-                <div>
-                  <b>New FIFO lot preview</b>
-                  <p>
-                    This lot enters the inventory queue after existing stock.
-                  </p>
-                </div>
-              </div>
-              <dl>
-                <div>
-                  <dt>Product</dt>
-                  <dd>{product.name}</dd>
-                </div>
-                <div>
-                  <dt>Quantity</dt>
-                  <dd>{values.quantity || 0} units</dd>
-                </div>
-                <div>
-                  <dt>Unit cost</dt>
-                  <dd>{money(values.cost || 0, 2)}</dd>
-                </div>
-                <div>
-                  <dt>Total value</dt>
-                  <dd>
-                    {money((values.quantity || 0) * (values.cost || 0), 2)}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-          )}
-        </Card>
-        <div className="form-actions">
-          <Link className="button outline" to="/inventory">
-            Cancel
-          </Link>
-          <Button type="submit">
-            <Check /> Add inventory purchase
-          </Button>
-        </div>
-      </form>
-    </div>
-  );
+      {purchases.length ? <div className="table-scroll">
+        <table>
+          <thead><tr><th>Purchase date</th><th>Supplier</th><th className="num">Quantity</th><th className="num">Price paid per unit</th><th>Status</th></tr></thead>
+          <tbody>{purchases.map((lot) => <tr key={lot.id}>
+            <td>{date(lot.purchasedAt, true)}</td>
+            <td>{lot.supplier}</td>
+            <td className="num">{lot.originalQuantity}</td>
+            <td className="num"><b>{money(lot.unitCost, 2)}</b></td>
+            <td><Badge tone={lot.remainingQuantity > 0 ? "success" : undefined}>{lot.remainingQuantity > 0 ? `${lot.remainingQuantity} remaining` : "Fully used"}</Badge></td>
+          </tr>)}</tbody>
+        </table>
+      </div> : <div className="empty-state"><History /><h3>No purchase history</h3><p>No inventory purchases have been recorded for this product yet.</p></div>}
+    </section>
+  </div>
 }
 
 export function ProfitabilityPage() {
   const { data: products = [], isLoading } = useProducts(),
     { data: orders = [] } = useOrders(),
     [q, setQ] = useState(""),
-    [sort, setSort] = useState("profit");
+    [sort, setSort] = useState("profit"),
+    [profitabilityPage, setProfitabilityPage] = useState(1);
+  const reportingStart = torontoDate();
+  const reportingOrders = useMemo(
+    () => orders.filter((order) => isTodayOrLater(order.date, reportingStart)),
+    [orders, reportingStart],
+  );
   const rows = useMemo(
     () =>
       products
         .map((p) => {
-          const items = orders
+          const items = reportingOrders
               .flatMap((o) => o.items)
               .filter((i) => i.productId === p.id),
             units = items.reduce((a, i) => a + i.quantity, 0),
@@ -418,9 +401,15 @@ export function ProfitabilityPage() {
               ? b.revenue - a.revenue
               : b.profit - a.profit,
         ),
-    [products, orders, q, sort],
+    [products, reportingOrders, q, sort],
   );
   if (isLoading) return <Spinner />;
+  const profitabilityPageCount = Math.max(1, Math.ceil(rows.length / PROFITABILITY_PAGE_SIZE));
+  const currentProfitabilityPage = Math.min(profitabilityPage, profitabilityPageCount);
+  const paginatedProfitabilityRows = rows.slice(
+    (currentProfitabilityPage - 1) * PROFITABILITY_PAGE_SIZE,
+    currentProfitabilityPage * PROFITABILITY_PAGE_SIZE,
+  );
   const total = rows.reduce(
     (a, r) => ({ revenue: a.revenue + r.revenue, cost: a.cost + r.cost }),
     { revenue: 0, cost: 0 },
@@ -430,7 +419,7 @@ export function ProfitabilityPage() {
       <PageHeader
         eyebrow="Analytics"
         title="Product profitability"
-        description="Understand which products create the most value using true FIFO costs."
+        description={`Revenue and FIFO profitability from ${reportingStart} forward.`}
         action={<Button className="outline">Export CSV</Button>}
       />
       <section className="metrics three">
@@ -439,7 +428,7 @@ export function ProfitabilityPage() {
         <Metric
           label="Gross profit"
           value={money(total.revenue - total.cost)}
-          intent="positive"
+          intent={total.revenue - total.cost < 0 ? "negative" : "positive"}
           footer={`${total.revenue ? (((total.revenue - total.cost) / total.revenue) * 100).toFixed(1) : 0}% blended margin`}
         />
       </section>
@@ -450,7 +439,7 @@ export function ProfitabilityPage() {
             <input
               placeholder="Search products…"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => { setQ(e.target.value); setProfitabilityPage(1); }}
             />
           </label>
           <select>
@@ -458,7 +447,7 @@ export function ProfitabilityPage() {
             <option>Last 90 days</option>
             <option>Year to date</option>
           </select>
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
+          <select value={sort} onChange={(e) => { setSort(e.target.value); setProfitabilityPage(1); }}>
             <option value="profit">Sort: Highest profit</option>
             <option value="margin">Sort: Highest margin</option>
             <option value="revenue">Sort: Revenue</option>
@@ -478,7 +467,7 @@ export function ProfitabilityPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
+              {paginatedProfitabilityRows.map((r) => (
                 <tr key={r.p.id}>
                   <td>
                     <b>{r.p.name}</b>
@@ -487,12 +476,12 @@ export function ProfitabilityPage() {
                   <td className="num">{r.units}</td>
                   <td className="num">{money(r.revenue)}</td>
                   <td className="num">{money(r.cost)}</td>
-                  <td className="num profit">{money(r.profit)}</td>
+                  <td className={`num ${r.profit < 0 ? "loss" : "profit"}`}>{money(r.profit)}</td>
                   <td className="num">
                     <Margin value={r.margin} />
                   </td>
                   <td>
-                    <div className="bar">
+                    <div className={`bar ${r.profit < 0 ? "loss-bar" : ""}`}>
                       <i
                         style={{
                           width: `${Math.max(5, (r.profit / (rows[0]?.profit || 1)) * 100)}%`,
@@ -505,6 +494,16 @@ export function ProfitabilityPage() {
             </tbody>
           </table>
         </div>
+        <div className="table-pagination">
+          <span>
+            {rows.length ? `${(currentProfitabilityPage - 1) * PROFITABILITY_PAGE_SIZE + 1}–${Math.min(currentProfitabilityPage * PROFITABILITY_PAGE_SIZE, rows.length)} of ${rows.length}` : "0 products"}
+          </span>
+          <div>
+            <Button className="outline compact" disabled={currentProfitabilityPage === 1} onClick={() => setProfitabilityPage((page) => Math.max(1, page - 1))}>Previous</Button>
+            <span>Page {currentProfitabilityPage} of {profitabilityPageCount}</span>
+            <Button className="outline compact" disabled={currentProfitabilityPage === profitabilityPageCount} onClick={() => setProfitabilityPage((page) => Math.min(profitabilityPageCount, page + 1))}>Next</Button>
+          </div>
+        </div>
       </Card>
     </div>
   );
@@ -514,53 +513,91 @@ export function ProductsPage() {
   const { can } = useAuth();
   const financials = can("view_financials");
   const { data: products = [], isLoading } = useProducts();
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredProducts = products.filter((product) =>
+    [product.name, product.sku, product.category, product.description].some((value) =>
+      (value || "").toLowerCase().includes(normalizedQuery),
+    ),
+  );
+  const selectedProduct =
+    products.find((product) => product.id === selectedId) || products[0];
   if (isLoading) return <Spinner />;
   return (
     <div className="page">
       <PageHeader
         eyebrow="Catalog"
         title="Products"
-        description="Manage product catalog, pricing, and inventory settings."
-        action={<Button>+ Add product</Button>}
+        description="Read-only product information and standard prices synchronized from QuickBooks."
       />
-      <div className="product-grid">
-        {products.map((p) => (
-          <Card key={p.id} className="product-card">
-            <div className="product-tile">
-              {p.name
-                .split(" ")
-                .map((x) => x[0])
-                .slice(0, 2)
-                .join("")}
-            </div>
-            <div>
-              <h3>{p.name}</h3>
-              <p>
-                {p.sku} · {p.category}
-              </p>
-            </div>
-            <section className="product-description" aria-label="Product description">
-              <span>Description</span>
-              <p>{p.description || "No description provided."}</p>
-            </section>
-            <dl>
-              <span>
-                <dt>In stock</dt>
-                <dd>{p.stock}</dd>
-              </span>
-              <span>
-                <dt>Sell price</dt>
-                <dd>{money(p.avgPrice, 2)}</dd>
-              </span>
-              {financials && <span>
-                <dt>Margin</dt>
-                <dd className="profit">
-                  {(((p.avgPrice - p.fifoCost) / p.avgPrice) * 100).toFixed(1)}%
-                </dd>
-              </span>}
-            </dl>
-          </Card>
-        ))}
+      <div className="products-split">
+        <Card className="product-list-window">
+          <div className="product-list-toolbar">
+            <label className="input-search">
+              <Search />
+              <input
+                type="search"
+                placeholder="Search products…"
+                aria-label="Search products"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+            <small>{filteredProducts.length} products</small>
+          </div>
+          <div className="product-list" role="list">
+            {filteredProducts.map((product) => (
+              <button
+                type="button"
+                role="listitem"
+                className={product.id === selectedProduct?.id ? "selected" : ""}
+                aria-pressed={product.id === selectedProduct?.id}
+                key={product.id}
+                onClick={() => setSelectedId(product.id)}
+              >
+                <span className="product-tile">{product.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</span>
+                <span className="product-list-copy">
+                  <b>{product.name}</b>
+                  <small>{product.sku} · {product.category}</small>
+                  <span>{product.description || "No description provided."}</span>
+                </span>
+              </button>
+            ))}
+            {!filteredProducts.length && (
+              <div className="product-list-empty">No products match “{query}”.</div>
+            )}
+          </div>
+        </Card>
+
+        <Card className="product-detail-window">
+          {selectedProduct ? (
+            <>
+              <header className="product-detail-head">
+                <div className="product-tile product-tile-large">{selectedProduct.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}</div>
+                <div>
+                  <span className="eyebrow">Product details</span>
+                  <h2>{selectedProduct.name}</h2>
+                  <p>{selectedProduct.sku} · {selectedProduct.category}</p>
+                </div>
+                <Badge tone={selectedProduct.stock < selectedProduct.reorderPoint ? "danger" : "success"}>
+                  {selectedProduct.stock < selectedProduct.reorderPoint ? "Low stock" : "In stock"}
+                </Badge>
+              </header>
+              <section className="product-detail-description" aria-label="Product description">
+                <h3>Description</h3>
+                <p>{selectedProduct.description || "No description provided."}</p>
+              </section>
+              <dl className="product-detail-stats">
+                <div><dt>Units in stock</dt><dd>{selectedProduct.stock.toLocaleString()}</dd></div>
+                <div><dt>Reorder point</dt><dd>{selectedProduct.reorderPoint.toLocaleString()}</dd></div>
+                {financials && <div><dt>Current FIFO cost</dt><dd>{money(selectedProduct.fifoCost, 2)}</dd></div>}
+              </dl>
+            </>
+          ) : (
+            <div className="product-list-empty">No products are available.</div>
+          )}
+        </Card>
       </div>
     </div>
   );

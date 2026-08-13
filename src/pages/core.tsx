@@ -36,7 +36,7 @@ import {
   Spinner,
 } from "../components/ui";
 import { useCustomerNotes, useCustomers, useOrders, useProducts, useSaveCustomerNotes } from "../hooks/use-data";
-import { date, money, orderTotals } from "../utils/format";
+import { date, isTodayOrLater, money, orderTotals, torontoDate } from "../utils/format";
 import { useAuth } from "../auth";
 
 export function DashboardPage() {
@@ -47,15 +47,17 @@ export function DashboardPage() {
     { data: products = [], isLoading: productsLoading, isError: productsError } = useProducts();
   if (isLoading || productsLoading) return <Spinner />;
   if (isError || productsError || !orders) return <ErrorState />;
-  const totals = orders.reduce((sum, order) => {
+  const reportingStart = torontoDate();
+  const reportingOrders = orders.filter((order) => isTodayOrLater(order.date, reportingStart));
+  const totals = reportingOrders.reduce((sum, order) => {
     const current = orderTotals(order);
     return { revenue: sum.revenue + current.revenue, cost: sum.cost + current.cost, profit: sum.profit + current.profit };
   }, { revenue: 0, cost: 0, profit: 0 });
   const lowProducts = products.filter((product) => product.stock < product.reorderPoint);
-  const end = orders.length ? new Date(Math.max(...orders.map((order) => new Date(order.date).getTime()))) : new Date();
+  const end = new Date();
   const chartData = Array.from({ length: 12 }, (_, index) => {
     const month = new Date(end.getFullYear(), end.getMonth() - 11 + index, 1);
-    const monthOrders = orders.filter((order) => { const value = new Date(order.date); return value.getFullYear() === month.getFullYear() && value.getMonth() === month.getMonth() });
+    const monthOrders = reportingOrders.filter((order) => { const value = new Date(order.date); return value.getFullYear() === month.getFullYear() && value.getMonth() === month.getMonth() });
     const monthTotals = monthOrders.reduce((sum, order) => { const value = orderTotals(order); return { revenue: sum.revenue + value.revenue, profit: sum.profit + value.profit } }, { revenue: 0, profit: 0 });
     return { m: month.toLocaleDateString("en-CA", { month: "short" }), revenue: Math.round(monthTotals.revenue / 1000), profit: Math.round(monthTotals.profit / 1000) };
   });
@@ -72,12 +74,13 @@ export function DashboardPage() {
         }
       />
       <section className="metrics four">
-        <Metric label="Revenue" value={money(totals.revenue)} />
-        <Metric label="Cost of goods sold" value={money(totals.cost)} />
+        <Metric label="Revenue" value={money(totals.revenue)} footer={`Since ${reportingStart}`} />
+        <Metric label="Cost of goods sold" value={money(totals.cost)} footer={`Since ${reportingStart}`} />
         <Metric
           label="Gross profit"
           value={money(totals.profit)}
           intent="positive"
+          footer={`Since ${reportingStart}`}
         />
         <Metric label="Profit margin" value={`${totals.revenue ? (totals.profit / totals.revenue * 100).toFixed(1) : "0.0"}%`} />
       </section>
@@ -86,7 +89,7 @@ export function DashboardPage() {
           <div className="card-head">
             <div>
               <h2>Financial performance</h2>
-              <p>Revenue and gross profit over the last 12 months</p>
+              <p>Revenue and gross profit since {reportingStart}</p>
             </div>
             <select>
               <option>Last 12 months</option>
@@ -247,7 +250,7 @@ function OrdersTable({
                 <td className="num">
                   <MoneyCell value={t.revenue} />
                 </td>
-                {financials && <td className="num profit">
+                {financials && <td className={`num ${t.profit < 0 ? "loss" : "profit"}`}>
                   <MoneyCell value={t.profit} />
                 </td>}
                 {financials && <td className="num">
@@ -813,22 +816,22 @@ export function OrderDetailPage() {
         <div><b>FIFO cost pending for {unallocated} {unallocated === 1 ? "unit" : "units"}</b><span>This invoice is saved. Add a dated inventory purchase later and its cost will be allocated automatically.</span></div>
       </div>}
       <section className={`metrics ${financials ? "four" : "one"}`}>
-        <Metric label="Revenue" value={money(t.revenue)} />
+        <Metric label="Actual invoice revenue" value={money(t.revenue)} />
         {financials && <Metric label="FIFO cost" value={money(t.cost)} />}
         {financials && <Metric
           label="Gross profit"
           value={money(t.profit)}
-          intent="positive"
+          intent={t.profit < 0 ? "negative" : "positive"}
         />}
-        {financials && <Metric label="Profit margin" value={`${t.margin.toFixed(1)}%`} />}
+        {financials && <Metric label="Profit margin" value={`${t.margin.toFixed(1)}%`} intent={t.margin < 0 ? "negative" : "default"} />}
       </section>
       <Card className="table-card order-items">
         <div className="card-head">
           <div>
             <h2>{financials ? "Products & FIFO cost" : "Products"}</h2>
             <p>
-              {o.items.length} products ·{" "}
-              {o.items.reduce((a, x) => a + x.quantity, 0)} total units
+              Prices shown are the actual prices charged on this QuickBooks invoice ·{" "}
+              {o.items.length} products · {o.items.reduce((a, x) => a + x.quantity, 0)} total units
             </p>
           </div>
           <Badge tone={o.status === "Paid" ? "success" : "warning"}>
@@ -841,7 +844,7 @@ export function OrderDetailPage() {
               <tr>
                 <th>Product</th>
                 <th className="num">Quantity</th>
-                <th className="num">Selling price</th>
+                <th className="num">Actual invoice price</th>
                 <th className="num">Revenue</th>
                 {financials && <th className="num">FIFO cost</th>}
                 {financials && <th className="num">Profit</th>}
@@ -884,7 +887,7 @@ export function OrderDetailPage() {
                       </td>
                       <td className="num">{money(rev)}</td>
                       {financials && <td className="num">{money(cost)}</td>}
-                      {financials && <td className="num profit">{money(rev - cost)}</td>}
+                      {financials && <td className={`num ${rev - cost < 0 ? "loss" : "profit"}`}>{money(rev - cost)}</td>}
                       {financials && <td className="num">
                         <Margin value={((rev - cost) / rev) * 100} />
                       </td>}

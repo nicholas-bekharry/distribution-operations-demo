@@ -1,6 +1,6 @@
 # QuickBooks Online → Supabase synchronization
 
-This kit uses QuickBooks as the source of truth and Supabase as the application read model. It handles creates, updates, inactive list records, deleted invoices, deduplicated webhook deliveries, missed webhook reconciliation, and FIFO reversal/reallocation.
+This kit uses QuickBooks as the source of truth for customers, product metadata, and invoices. Inventory quantities and FIFO costs are application-owned: admin and warehouse users enter dated purchase lots, and invoice sales consume those lots oldest-first. QuickBooks `QtyOnHand`, Purchase, and Bill records do not control inventory.
 
 ## Prerequisites
 
@@ -8,7 +8,7 @@ This kit uses QuickBooks as the source of truth and Supabase as the application 
 2. In n8n create a **QuickBooks Online OAuth2** credential with the Accounting scope.
 3. In n8n create a Supabase/server credential using the project URL and **secret/service-role key**. Never use that key in the browser app.
 4. Record the QuickBooks company/realm ID.
-5. In the Intuit app create a webhook endpoint and subscribe to Customer, Item, and Invoice create/update/delete events. Subscribe to Purchase only if QuickBooks is actually your purchase-lot source.
+5. In the Intuit app create a webhook endpoint and subscribe to Customer, Item, Invoice, Purchase, and Bill create/update/delete events.
 6. For self-hosted n8n set `INTUIT_WEBHOOK_VERIFIER_TOKEN` and allow the built-in `crypto` module for the Code node. Restart n8n after changing environment variables.
 
 Reusable REST configuration for Supabase RPC calls:
@@ -24,10 +24,10 @@ Headers:
 
 ## Workflow 0 — initial import
 
-Run once, in this exact order. If QuickBooks does not contain reliable purchase-lot data, use the manual-inventory cutover described below and skip the QuickBooks Purchases branch:
+Run once in this exact order:
 
 ```text
-Customers → Products → Manual opening inventory → Invoices from cutover date onward
+Customers → Products → Invoices
 ```
 
 For each entity, use QuickBooks **Get Many**, enable **Return All**, normalize using the matching file in `n8n/code`, and call:
@@ -36,30 +36,14 @@ For each entity, use QuickBooks **Get Many**, enable **Return All**, normalize u
 | --- | --- | --- | --- |
 | Customer | `normalize-customer.js` | `sync_quickbooks_customer` | `{{ { p_data: $json } }}` |
 | Item | `normalize-product.js` | `sync_quickbooks_product` | `{{ { p_data: $json } }}` |
-| Purchase | `normalize-purchase.js` | `sync_quickbooks_purchase_lot` | `{{ { p_data: $json } }}` |
 | Invoice | `normalize-invoice.js` | `sync_quickbooks_invoice` | `{{ { p_data: $json } }}` |
 
-Use **Loop Over Items** with batch size 1 for invoices. Inventory lots must exist before invoices so FIFO stock can be allocated. Re-running the import is safe because invoice RPCs reverse their previous allocation before rebuilding it.
+Use **Loop Over Items** with batch size 1 for invoices. Invoices may arrive before inventory; adding a dated manual purchase later rebuilds FIFO allocations automatically.
 
 Product descriptions are populated from QuickBooks `Item.Description`, falling back to `Item.PurchaseDesc`. If both are empty, the application displays “No description provided.”
+The database intentionally ignores QuickBooks `Item.QtyOnHand`. Displayed stock is the sum of remaining quantities in active manual inventory lots.
 
-### Manual inventory cutover when QuickBooks has no purchase lots
-
-Choose a cutover timestamp, for example the start of a business day. Immediately before that timestamp, take the actual remaining stock quantity and defensible unit cost for every product. In the application, use **Inventory → Add inventory purchase** to create one opening FIFO lot per product:
-
-```text
-Supplier: Opening balance
-Product: matching QuickBooks product
-Quantity: actual units on hand at cutover
-Cost per unit: verified inventory cost
-Purchase date: cutover date
-```
-
-If you know that current stock consists of multiple cost layers, enter each layer separately from oldest to newest instead of using one blended opening lot.
-
-Invoices may be imported before inventory lots exist. They are saved immediately with any unavailable FIFO quantity left unallocated. When a dated lot is later added or edited, Supabase automatically rebuilds FIFO for that product in chronological order. A lot is only eligible for invoices on or after its purchase date, so an opening lot dated at cutover will not be consumed by older historical invoices. Profitability before cutover remains incomplete unless historical purchase costs are entered.
-
-After cutover, record every new inventory receipt in this application. It is safe if an invoice arrives first: adding the missing lot later automatically backfills its FIFO allocation, provided the lot's purchase date is on or before the invoice date. Manual lots have no `qbo_purchase_id` and remain application-owned; QuickBooks synchronization does not overwrite them.
+Do not sync QuickBooks Purchase or Bill records into inventory lots. Enter opening stock and subsequent receipts in the application so the manual FIFO ledger remains authoritative.
 
 ## Workflow 1 — webhook intake
 
@@ -122,7 +106,8 @@ Configure four Switch branches. Each QuickBooks **Get** node uses `{{ $json.quic
 | --- | --- | --- | --- |
 | `customer` | Customer / Get | `normalize-customer.js` | `sync_quickbooks_customer` |
 | `item` | Item / Get | `normalize-product.js` | `sync_quickbooks_product` |
-| `purchase` | Purchase / Get | `normalize-purchase.js` | Optional only when QuickBooks contains reliable purchase lines; otherwise do not subscribe/process this entity |
+| `purchase` | Purchase / Get | `normalize-purchase.js` | `sync_quickbooks_purchase_lot` |
+| `bill` | Bill / Get | `normalize-purchase.js` | `sync_quickbooks_purchase_lot` |
 | `invoice` | Invoice / Get | `normalize-invoice.js` | `sync_quickbooks_invoice` |
 
 If a Get call returns QuickBooks error 610/Object Not Found, route it to the corresponding deletion branch rather than retrying forever.
@@ -134,9 +119,9 @@ invoice deleted:
 POST /rpc/delete_quickbooks_invoice
 Body: {{ { p_order_id: 'qbo:invoice:' + $json.quickbooks_id } }}
 
-purchase deleted:
+purchase or bill deleted:
 POST /rpc/delete_quickbooks_purchase
-Body: {{ { p_purchase_id: 'qbo:purchase:' + $json.quickbooks_id } }}
+Body: {{ { p_purchase_id: 'qbo:' + $json.entity_type + ':' + $json.quickbooks_id } }}
 ```
 
 Customers and Items are normally made inactive rather than hard-deleted. Fetch the entity and send it through its normal sync RPC; `Active: false` becomes `active: false`. If a deleted notification has no fetchable record, update its row by deterministic ID to `active=false, deleted_at=now()` using the service role.
@@ -200,7 +185,7 @@ select oi.id from public.order_items oi left join public.products p on p.id=oi.p
 ## Editing rules and source-of-truth decisions
 
 - QuickBooks owns customers, products, and invoices. The next sync overwrites edits to those source fields.
-- The application owns internal notes, user roles, and all manually created inventory lots without a `qbo_purchase_id`.
+- The application owns internal notes and user roles. Existing local inventory lots without a `qbo_purchase_id` are retained as legacy cost history but cannot be created or edited in the application.
 - Customer and Item removal is soft (`active=false`) to preserve historical foreign keys.
 - Invoice replacement/deletion reverses old FIFO allocations transactionally.
 - A deleted QuickBooks purchase is marked inactive and creates an audit warning. Reprocess affected invoices chronologically before accepting profitability as final.

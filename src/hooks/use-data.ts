@@ -17,7 +17,7 @@ async function fetchCustomers(): Promise<Customer[]> {
 async function fetchProducts(): Promise<Product[]> {
   const [productResult, lotResult] = await Promise.all([
     db().from('products').select('*').eq('active', true).order('name'),
-    db().from('inventory_lots').select('product_id, remaining_quantity, unit_cost').eq('active', true).gt('remaining_quantity', 0),
+    db().from('inventory_lots').select('product_id, remaining_quantity, unit_cost').eq('active', true).is('qbo_purchase_id', null).gt('remaining_quantity', 0),
   ])
   if (productResult.error) throw productResult.error
   if (lotResult.error) throw lotResult.error
@@ -25,14 +25,15 @@ async function fetchProducts(): Promise<Product[]> {
     const lots = lotResult.data.filter((lot) => lot.product_id === row.id)
     const stock = lots.reduce((sum, lot) => sum + lot.remaining_quantity, 0)
     const value = lots.reduce((sum, lot) => sum + lot.remaining_quantity * lot.unit_cost, 0)
-    return { id: row.id, name: row.name, description: row.description, sku: row.sku, category: row.category, stock, reorderPoint: row.reorder_point, fifoCost: stock ? value / stock : 0, avgPrice: row.average_price }
+    const costedUnits = lots.reduce((sum, lot) => sum + lot.remaining_quantity, 0)
+    return { id: row.id, name: row.name, description: row.description, sku: row.sku, category: row.category, stock, reorderPoint: row.reorder_point, fifoCost: costedUnits ? value / costedUnits : 0 }
   })
 }
 
 async function fetchInventory(): Promise<InventoryLot[]> {
-  const { data, error } = await db().from('inventory_lots').select('*').eq('active', true).order('purchased_at')
+  const { data, error } = await db().from('inventory_lots').select('*').order('purchased_at')
   if (error) throw error
-  return data.map((row) => ({ id: row.id, productId: row.product_id, purchasedAt: row.purchased_at, originalQuantity: row.original_quantity, remainingQuantity: row.remaining_quantity, unitCost: row.unit_cost, supplier: row.supplier }))
+  return data.map((row) => ({ id: row.id, productId: row.product_id, purchasedAt: row.purchased_at, originalQuantity: row.original_quantity, remainingQuantity: row.remaining_quantity, unitCost: row.unit_cost, supplier: row.supplier, qboPurchaseId: row.qbo_purchase_id, active: row.active, deletedAt: row.deleted_at }))
 }
 
 async function fetchOrders(role: UserRole): Promise<Order[]> {
@@ -65,7 +66,13 @@ export function useAddInventoryLot() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async (input: { supplier: string; productId: string; quantity: number; cost: number; purchaseDate: string }) => {
-      const { error } = await db().from('inventory_lots').insert({ product_id: input.productId, purchased_at: input.purchaseDate, original_quantity: input.quantity, remaining_quantity: input.quantity, unit_cost: input.cost, supplier: input.supplier })
+      const { error } = await db().rpc('add_inventory_purchase', {
+        p_supplier: input.supplier,
+        p_product_id: input.productId,
+        p_purchased_at: input.purchaseDate,
+        p_quantity: input.quantity,
+        p_unit_cost: input.cost,
+      })
       if (error) throw error
       return input
     },
@@ -96,6 +103,22 @@ export function useUpdateInventoryLot() {
       })
       if (error) throw error
       return input
+    },
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['inventory'] }),
+      client.invalidateQueries({ queryKey: ['products'] }),
+      client.invalidateQueries({ queryKey: ['orders'] }),
+    ]),
+  })
+}
+
+export function useDeleteInventoryLot() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await db().rpc('delete_inventory_purchase', { p_lot_id: id })
+      if (error) throw error
+      return id
     },
     onSuccess: () => Promise.all([
       client.invalidateQueries({ queryKey: ['inventory'] }),

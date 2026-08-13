@@ -6,6 +6,7 @@ return { json: {
   description: String(p.Description || p.PurchaseDesc || '').trim(),
   sku: String(p.Sku || `QBO-${p.Id}`).trim(),
   category: p.Type || 'Uncategorized',
+  quantity_on_hand: Number(p.QtyOnHand || 0),
   reorder_point: Math.max(0,Math.round(Number(p.ReorderPoint || 0))),
   average_price: Number(p.UnitPrice || 0),
   active: p.Active !== false,

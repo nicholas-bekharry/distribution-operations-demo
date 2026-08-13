@@ -6,6 +6,9 @@ export type InventoryLot = {
   remainingQuantity: number;
   unitCost: number;
   supplier: string;
+  qboPurchaseId: string | null;
+  active: boolean;
+  deletedAt: string | null;
 };
 export type FIFOConsumption = {
   lotId: string;
@@ -22,7 +25,6 @@ export type Product = {
   stock: number;
   reorderPoint: number;
   fifoCost: number;
-  avgPrice: number;
 };
 export type OrderItem = {
   productId: string;

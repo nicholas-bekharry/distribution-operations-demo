@@ -65,6 +65,7 @@ export type Database = {
           description: string;
           sku: string;
           category: string;
+          quantity_on_hand: number;
           reorder_point: number;
           average_price: number;
           created_at: string;
@@ -79,6 +80,7 @@ export type Database = {
           description?: string;
           sku: string;
           category: string;
+          quantity_on_hand?: number;
           reorder_point?: number;
           average_price?: number;
           active?: boolean;
@@ -212,6 +214,16 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      add_inventory_purchase: {
+        Args: {
+          p_supplier: string;
+          p_product_id: string;
+          p_purchased_at: string;
+          p_quantity: number;
+          p_unit_cost: number;
+        };
+        Returns: string;
+      };
       update_inventory_purchase: {
         Args: {
           p_lot_id: string;
@@ -220,6 +232,12 @@ export type Database = {
           p_purchased_at: string;
           p_quantity: number;
           p_unit_cost: number;
+        };
+        Returns: undefined;
+      };
+      delete_inventory_purchase: {
+        Args: {
+          p_lot_id: string;
         };
         Returns: undefined;
       };
