@@ -35,8 +35,21 @@ import {
   PageHeader,
   Spinner,
 } from "../components/ui";
-import { useCustomerNotes, useCustomers, useOrders, useProducts, useSaveCustomerNotes } from "../hooks/use-data";
-import { date, isTodayOrLater, money, orderTotals, torontoDate } from "../utils/format";
+import {
+  useCustomerNotes,
+  useCustomers,
+  useOrders,
+  useProducts,
+  useSaveCustomerNotes,
+} from "../hooks/use-data";
+import {
+  date,
+  isTodayOrLater,
+  itemTotals,
+  money,
+  orderTotals,
+  REVENUE_REPORTING_START,
+} from "../utils/format";
 import { useAuth } from "../auth";
 
 export function DashboardPage() {
@@ -44,22 +57,56 @@ export function DashboardPage() {
   const firstName = displayName.trim().split(/[\s@]/)[0] || "there";
   const { data: orders, isLoading, isError } = useOrders(),
     { data: customers } = useCustomers(),
-    { data: products = [], isLoading: productsLoading, isError: productsError } = useProducts();
+    {
+      data: products = [],
+      isLoading: productsLoading,
+      isError: productsError,
+    } = useProducts();
   if (isLoading || productsLoading) return <Spinner />;
   if (isError || productsError || !orders) return <ErrorState />;
-  const reportingStart = torontoDate();
-  const reportingOrders = orders.filter((order) => isTodayOrLater(order.date, reportingStart));
-  const totals = reportingOrders.reduce((sum, order) => {
-    const current = orderTotals(order);
-    return { revenue: sum.revenue + current.revenue, cost: sum.cost + current.cost, profit: sum.profit + current.profit };
-  }, { revenue: 0, cost: 0, profit: 0 });
-  const lowProducts = products.filter((product) => product.stock < product.reorderPoint);
+  const reportingStart = REVENUE_REPORTING_START;
+  const reportingOrders = orders.filter((order) =>
+    isTodayOrLater(order.date, reportingStart),
+  );
+  const totals = reportingOrders.reduce(
+    (sum, order) => {
+      const current = orderTotals(order);
+      return {
+        revenue: sum.revenue + current.revenue,
+        cost: sum.cost + current.cost,
+        profit: sum.profit + current.profit,
+      };
+    },
+    { revenue: 0, cost: 0, profit: 0 },
+  );
+  const lowProducts = products.filter(
+    (product) => product.stock < product.reorderPoint,
+  );
   const end = new Date();
   const chartData = Array.from({ length: 12 }, (_, index) => {
     const month = new Date(end.getFullYear(), end.getMonth() - 11 + index, 1);
-    const monthOrders = reportingOrders.filter((order) => { const value = new Date(order.date); return value.getFullYear() === month.getFullYear() && value.getMonth() === month.getMonth() });
-    const monthTotals = monthOrders.reduce((sum, order) => { const value = orderTotals(order); return { revenue: sum.revenue + value.revenue, profit: sum.profit + value.profit } }, { revenue: 0, profit: 0 });
-    return { m: month.toLocaleDateString("en-CA", { month: "short" }), revenue: Math.round(monthTotals.revenue / 1000), profit: Math.round(monthTotals.profit / 1000) };
+    const monthOrders = reportingOrders.filter((order) => {
+      const value = new Date(order.date);
+      return (
+        value.getFullYear() === month.getFullYear() &&
+        value.getMonth() === month.getMonth()
+      );
+    });
+    const monthTotals = monthOrders.reduce(
+      (sum, order) => {
+        const value = orderTotals(order);
+        return {
+          revenue: sum.revenue + value.revenue,
+          profit: sum.profit + value.profit,
+        };
+      },
+      { revenue: 0, profit: 0 },
+    );
+    return {
+      m: month.toLocaleDateString("en-CA", { month: "short" }),
+      revenue: Math.round(monthTotals.revenue / 1000),
+      profit: Math.round(monthTotals.profit / 1000),
+    };
   });
   return (
     <div className="page">
@@ -74,15 +121,26 @@ export function DashboardPage() {
         }
       />
       <section className="metrics four">
-        <Metric label="Revenue" value={money(totals.revenue)} footer={`Since ${reportingStart}`} />
-        <Metric label="Cost of goods sold" value={money(totals.cost)} footer={`Since ${reportingStart}`} />
+        <Metric
+          label="Revenue"
+          value={money(totals.revenue)}
+          footer={`Since ${reportingStart}`}
+        />
+        <Metric
+          label="Cost of goods sold"
+          value={money(totals.cost)}
+          footer={`Since ${reportingStart}`}
+        />
         <Metric
           label="Gross profit"
           value={money(totals.profit)}
           intent="positive"
           footer={`Since ${reportingStart}`}
         />
-        <Metric label="Profit margin" value={`${totals.revenue ? (totals.profit / totals.revenue * 100).toFixed(1) : "0.0"}%`} />
+        <Metric
+          label="Profit margin"
+          value={`${totals.revenue ? ((totals.profit / totals.revenue) * 100).toFixed(1) : "0.0"}%`}
+        />
       </section>
       <section className="dash-grid">
         <Card className="chart-card">
@@ -151,27 +209,27 @@ export function DashboardPage() {
               <h2>Inventory alerts</h2>
               <p>Items that need your attention</p>
             </div>
-            <Badge tone={lowProducts.length ? "danger" : "success"}>{lowProducts.length} low</Badge>
+            <Badge tone={lowProducts.length ? "danger" : "success"}>
+              {lowProducts.length} low
+            </Badge>
           </div>
-          {lowProducts
-            .slice(0, 3)
-            .map((p) => (
-              <div className="alert-row" key={p.id}>
-                <div className="product-icon">
-                  <PackageX />
-                </div>
-                <div>
-                  <b>{p.name}</b>
-                  <small>
-                    {p.sku} · Reorder at {p.reorderPoint}
-                  </small>
-                </div>
-                <div className="stock-low">
-                  <b>{p.stock}</b>
-                  <small>in stock</small>
-                </div>
+          {lowProducts.slice(0, 3).map((p) => (
+            <div className="alert-row" key={p.id}>
+              <div className="product-icon">
+                <PackageX />
               </div>
-            ))}
+              <div>
+                <b>{p.name}</b>
+                <small>
+                  {p.sku} · Reorder at {p.reorderPoint}
+                </small>
+              </div>
+              <div className="stock-low">
+                <b>{p.stock}</b>
+                <small>in stock</small>
+              </div>
+            </div>
+          ))}
           <Link className="card-link" to="/inventory">
             View all inventory <ChevronRight />
           </Link>
@@ -250,12 +308,16 @@ function OrdersTable({
                 <td className="num">
                   <MoneyCell value={t.revenue} />
                 </td>
-                {financials && <td className={`num ${t.profit < 0 ? "loss" : "profit"}`}>
-                  <MoneyCell value={t.profit} />
-                </td>}
-                {financials && <td className="num">
-                  <Margin value={t.margin} />
-                </td>}
+                {financials && (
+                  <td className={`num ${t.profit < 0 ? "loss" : "profit"}`}>
+                    <MoneyCell value={t.profit} />
+                  </td>
+                )}
+                {financials && (
+                  <td className="num">
+                    <Margin value={t.margin} />
+                  </td>
+                )}
                 <td>
                   <MoreHorizontal />
                 </td>
@@ -352,10 +414,12 @@ export function CustomersPage() {
                   <small>Revenue</small>
                   <b>{money(totals.r)}</b>
                 </span>
-                {financials && <span>
-                  <small>Profit</small>
-                  <b className="profit">{money(totals.p)}</b>
-                </span>}
+                {financials && (
+                  <span>
+                    <small>Profit</small>
+                    <b className="profit">{money(totals.p)}</b>
+                  </span>
+                )}
               </div>
             </Link>
           );
@@ -420,13 +484,21 @@ export function CustomerDetailPage() {
           value={money(total.revenue)}
           footer="All time"
         />
-        {financials && <Metric label="FIFO cost" value={money(total.cost)} footer="All time" />}
-        {financials && <Metric
-          label="Gross profit"
-          value={money(total.profit)}
-          intent="positive"
-          footer={`${total.revenue ? ((total.profit / total.revenue) * 100).toFixed(1) : 0}% margin`}
-        />}
+        {financials && (
+          <Metric
+            label="FIFO cost"
+            value={money(total.cost)}
+            footer="All time"
+          />
+        )}
+        {financials && (
+          <Metric
+            label="Gross profit"
+            value={money(total.profit)}
+            intent="positive"
+            footer={`${total.revenue ? ((total.profit / total.revenue) * 100).toFixed(1) : 0}% margin`}
+          />
+        )}
       </section>
       <div className="tabs">
         {["Overview", "Orders", "Products purchased"].map((x) => (
@@ -442,19 +514,21 @@ export function CustomerDetailPage() {
       {tab === "Overview" ? (
         <>
           <div className="details-grid">
-            {financials && <Card>
-              <h2>Company information</h2>
-              <dl>
-                <dt>Email</dt>
-                <dd>{c.email}</dd>
-                <dt>Phone</dt>
-                <dd>{c.phone}</dd>
-                <dt>Location</dt>
-                <dd>{c.location}</dd>
-                <dt>Customer since</dt>
-                <dd>{date(c.since, true)}</dd>
-              </dl>
-            </Card>}
+            {financials && (
+              <Card>
+                <h2>Company information</h2>
+                <dl>
+                  <dt>Email</dt>
+                  <dd>{c.email}</dd>
+                  <dt>Phone</dt>
+                  <dd>{c.phone}</dd>
+                  <dt>Location</dt>
+                  <dd>{c.location}</dd>
+                  <dt>Customer since</dt>
+                  <dd>{date(c.since, true)}</dd>
+                </dl>
+              </Card>
+            )}
             <Card>
               <h2>Profitability snapshot</h2>
               <div className="snapshot">
@@ -549,9 +623,7 @@ function CustomerNotes({ customerId }: { customerId: string }) {
               <button
                 aria-label="Delete note"
                 title="Delete note"
-                onClick={() =>
-                  saveNote.mutate({ type: "delete", id: note.id })
-                }
+                onClick={() => saveNote.mutate({ type: "delete", id: note.id })}
               >
                 <Trash2 />
               </button>
@@ -619,116 +691,166 @@ function PurchasedProducts({
           </p>
         </div>
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>SKU</th>
-            <th className="num">Purchases</th>
-            <th className="num">Units purchased</th>
-            <th className="num">Avg. paid price</th>
-            {showFinancials && <th className="num">FIFO cost</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ p, purchases, qty, paid, cost }) => {
-            const open = expanded.includes(p.id);
-            return (
-              <Fragment key={p.id}>
-                <tr
-                  className="expand-row"
-                  aria-expanded={open}
-                  onClick={() =>
-                    setExpanded((current) =>
-                      open
-                        ? current.filter((id) => id !== p.id)
-                        : [...current, p.id],
-                    )
-                  }
-                >
-                  <td>
-                    <button className="chevron" aria-label={`${open ? "Hide" : "Show"} ${p.name} purchase history`}>
-                      {open ? <ChevronDown /> : <ChevronRight />}
-                    </button>
-                    <span className="strong">{p.name}</span>
-                  </td>
-                  <td className="muted">{p.sku}</td>
-                  <td className="num">{purchases.length}</td>
-                  <td className="num">{qty}</td>
-                  <td className="num">{money(paid / qty, 2)}</td>
-                  {showFinancials && <td className="num">{money(cost, 2)}</td>}
-                </tr>
-                {open && (
-                  <tr className="product-history-row">
-                    <td colSpan={showFinancials ? 6 : 5}>
-                      <div className="purchase-history">
-                        {purchases
-                          .sort(
-                            (a, b) =>
-                              new Date(b.order.date).getTime() -
-                              new Date(a.order.date).getTime(),
-                          )
-                          .map(({ order, item }) => {
-                            const lineCost = item.fifo.reduce(
-                              (sum, layer) =>
-                                sum + layer.quantity * layer.unitCost,
-                              0,
-                            );
-                            return (
-                              <section className="purchase-event" key={order.id}>
-                                <div className="purchase-event-head">
-                                  <div>
-                                    <Link
-                                      to="/orders/$orderId"
-                                      params={{ orderId: order.id }}
-                                      onClick={(event) => event.stopPropagation()}
-                                    >
-                                      {order.number} <ExternalLink />
-                                    </Link>
-                                    <span>{date(order.date, true)}</span>
-                                  </div>
-                                  <dl>
-                                    <div><dt>Quantity</dt><dd>{item.quantity}</dd></div>
-                                    <div><dt>Price paid</dt><dd>{money(item.unitPrice, 2)} / unit</dd></div>
-                                    <div><dt>Total paid</dt><dd>{money(item.quantity * item.unitPrice, 2)}</dd></div>
-                                    {showFinancials && <div><dt>FIFO cost</dt><dd>{money(lineCost, 2)}</dd></div>}
-                                  </dl>
-                                </div>
-                                {showFinancials && <div className="fifo-box">
-                                  <div className="fifo-title">
-                                    <b>FIFO cost breakdown</b>
-                                    <span>Oldest inventory consumed first</span>
-                                  </div>
-                                  <div className="layers">
-                                    {item.fifo.map((layer, index) => (
-                                      <div key={layer.lotId}>
-                                        <span className="layer-num">{index + 1}</span>
-                                        <div>
-                                          <b>{layer.label}</b>
-                                          <small>Lot {layer.lotId.toUpperCase()}</small>
-                                        </div>
-                                        <span>{layer.quantity} units × {money(layer.unitCost, 2)}</span>
-                                        <b>{money(layer.quantity * layer.unitCost, 2)}</b>
-                                      </div>
-                                    ))}
-                                    <div className="fifo-total">
-                                      <span>Total FIFO cost</span>
-                                      <b>{money(lineCost, 2)}</b>
-                                    </div>
-                                  </div>
-                                </div>}
-                              </section>
-                            );
-                          })}
-                      </div>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>SKU</th>
+              <th className="num">Purchases</th>
+              <th className="num">Units purchased</th>
+              <th className="num">Avg. paid price</th>
+              {showFinancials && <th className="num">FIFO cost</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ p, purchases, qty, paid, cost }) => {
+              const open = expanded.includes(p.id);
+              return (
+                <Fragment key={p.id}>
+                  <tr
+                    className="expand-row"
+                    aria-expanded={open}
+                    onClick={() =>
+                      setExpanded((current) =>
+                        open
+                          ? current.filter((id) => id !== p.id)
+                          : [...current, p.id],
+                      )
+                    }
+                  >
+                    <td>
+                      <button
+                        className="chevron"
+                        aria-label={`${open ? "Hide" : "Show"} ${p.name} purchase history`}
+                      >
+                        {open ? <ChevronDown /> : <ChevronRight />}
+                      </button>
+                      <span className="strong">{p.name}</span>
+                      {p.description && <small>{p.description}</small>}
                     </td>
+                    <td className="muted">{p.sku}</td>
+                    <td className="num">{purchases.length}</td>
+                    <td className="num">{qty}</td>
+                    <td className="num">{money(paid / qty, 2)}</td>
+                    {showFinancials && (
+                      <td className="num">{money(cost, 2)}</td>
+                    )}
                   </tr>
-                )}
-              </Fragment>
-            );
-          })}
-        </tbody>
-      </table>
+                  {open && (
+                    <tr className="product-history-row">
+                      <td colSpan={showFinancials ? 6 : 5}>
+                        <div className="purchase-history">
+                          {purchases
+                            .sort(
+                              (a, b) =>
+                                new Date(b.order.date).getTime() -
+                                new Date(a.order.date).getTime(),
+                            )
+                            .map(({ order, item }) => {
+                              const lineCost = item.fifo.reduce(
+                                (sum, layer) =>
+                                  sum + layer.quantity * layer.unitCost,
+                                0,
+                              );
+                              return (
+                                <section
+                                  className="purchase-event"
+                                  key={order.id}
+                                >
+                                  <div className="purchase-event-head">
+                                    <div>
+                                      <Link
+                                        to="/orders/$orderId"
+                                        params={{ orderId: order.id }}
+                                        onClick={(event) =>
+                                          event.stopPropagation()
+                                        }
+                                      >
+                                        {order.number} <ExternalLink />
+                                      </Link>
+                                      <span>{date(order.date, true)}</span>
+                                    </div>
+                                    <dl>
+                                      <div>
+                                        <dt>Quantity</dt>
+                                        <dd>{item.quantity}</dd>
+                                      </div>
+                                      <div>
+                                        <dt>Price paid</dt>
+                                        <dd>
+                                          {money(item.unitPrice, 2)} / unit
+                                        </dd>
+                                      </div>
+                                      <div>
+                                        <dt>Total paid</dt>
+                                        <dd>
+                                          {money(
+                                            item.quantity * item.unitPrice,
+                                            2,
+                                          )}
+                                        </dd>
+                                      </div>
+                                      {showFinancials && (
+                                        <div>
+                                          <dt>FIFO cost</dt>
+                                          <dd>{money(lineCost, 2)}</dd>
+                                        </div>
+                                      )}
+                                    </dl>
+                                  </div>
+                                  {showFinancials && (
+                                    <div className="fifo-box">
+                                      <div className="fifo-title">
+                                        <b>FIFO cost breakdown</b>
+                                        <span>
+                                          Oldest inventory consumed first
+                                        </span>
+                                      </div>
+                                      <div className="layers">
+                                        {item.fifo.map((layer, index) => (
+                                          <div key={layer.lotId}>
+                                            <span className="layer-num">
+                                              {index + 1}
+                                            </span>
+                                            <div>
+                                              <b>{layer.label}</b>
+                                              <small>
+                                                Lot {layer.lotId.toUpperCase()}
+                                              </small>
+                                            </div>
+                                            <span>
+                                              {layer.quantity} units ×{" "}
+                                              {money(layer.unitCost, 2)}
+                                            </span>
+                                            <b>
+                                              {money(
+                                                layer.quantity * layer.unitCost,
+                                                2,
+                                              )}
+                                            </b>
+                                          </div>
+                                        ))}
+                                        <div className="fifo-total">
+                                          <span>Total FIFO cost</span>
+                                          <b>{money(lineCost, 2)}</b>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  )}
+                                </section>
+                              );
+                            })}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }
@@ -790,7 +912,16 @@ export function OrderDetailPage() {
   if (!o) return <ErrorState />;
   const c = customers.find((x) => x.id === o.customerId),
     t = orderTotals(o),
-    unallocated = o.items.reduce((sum, item) => sum + Math.max(0, item.quantity - item.fifo.reduce((lotSum, lot) => lotSum + lot.quantity, 0)), 0);
+    unallocated = o.items.reduce(
+      (sum, item) =>
+        sum +
+        Math.max(
+          0,
+          item.quantity -
+            item.fifo.reduce((lotSum, lot) => lotSum + lot.quantity, 0),
+        ),
+      0,
+    );
   return (
     <div className="page">
       <Link className="back" to="/orders">
@@ -811,27 +942,47 @@ export function OrderDetailPage() {
           </>
         }
       />
-      {financials && unallocated > 0 && <div className="fifo-pending" role="status">
-        <AlertTriangle />
-        <div><b>FIFO cost pending for {unallocated} {unallocated === 1 ? "unit" : "units"}</b><span>This invoice is saved. Add a dated inventory purchase later and its cost will be allocated automatically.</span></div>
-      </div>}
+      {financials && unallocated > 0 && (
+        <div className="fifo-pending" role="status">
+          <AlertTriangle />
+          <div>
+            <b>
+              FIFO cost pending for {unallocated}{" "}
+              {unallocated === 1 ? "unit" : "units"}
+            </b>
+            <span>
+              This invoice is saved. Add a dated inventory purchase later and
+              its cost will be allocated automatically.
+            </span>
+          </div>
+        </div>
+      )}
       <section className={`metrics ${financials ? "four" : "one"}`}>
         <Metric label="Actual invoice revenue" value={money(t.revenue)} />
         {financials && <Metric label="FIFO cost" value={money(t.cost)} />}
-        {financials && <Metric
-          label="Gross profit"
-          value={money(t.profit)}
-          intent={t.profit < 0 ? "negative" : "positive"}
-        />}
-        {financials && <Metric label="Profit margin" value={`${t.margin.toFixed(1)}%`} intent={t.margin < 0 ? "negative" : "default"} />}
+        {financials && (
+          <Metric
+            label="Gross profit"
+            value={money(t.profit)}
+            intent={t.profit < 0 ? "negative" : "positive"}
+          />
+        )}
+        {financials && (
+          <Metric
+            label="Profit margin"
+            value={`${t.margin.toFixed(1)}%`}
+            intent={t.margin < 0 ? "negative" : "default"}
+          />
+        )}
       </section>
       <Card className="table-card order-items">
         <div className="card-head">
           <div>
             <h2>{financials ? "Products & FIFO cost" : "Products"}</h2>
             <p>
-              Prices shown are the actual prices charged on this QuickBooks invoice ·{" "}
-              {o.items.length} products · {o.items.reduce((a, x) => a + x.quantity, 0)} total units
+              Prices shown are the actual prices charged on this QuickBooks
+              invoice · {o.items.length} products ·{" "}
+              {o.items.reduce((a, x) => a + x.quantity, 0)} total units
             </p>
           </div>
           <Badge tone={o.status === "Paid" ? "success" : "warning"}>
@@ -858,7 +1009,7 @@ export function OrderDetailPage() {
                     (a, l) => a + l.quantity * l.unitCost,
                     0,
                   ),
-                  rev = i.quantity * i.unitPrice,
+                  rev = itemTotals(i).revenue,
                   open = expanded.includes(i.productId);
                 return (
                   <>
@@ -878,6 +1029,7 @@ export function OrderDetailPage() {
                           {open ? <ChevronDown /> : <ChevronRight />}
                         </button>
                         <span className="strong">{p?.name}</span>
+                        {p?.description && <small>{p.description}</small>}
                         <small>{p?.sku}</small>
                       </td>
                       <td className="num">{i.quantity}</td>
@@ -887,10 +1039,18 @@ export function OrderDetailPage() {
                       </td>
                       <td className="num">{money(rev)}</td>
                       {financials && <td className="num">{money(cost)}</td>}
-                      {financials && <td className={`num ${rev - cost < 0 ? "loss" : "profit"}`}>{money(rev - cost)}</td>}
-                      {financials && <td className="num">
-                        <Margin value={((rev - cost) / rev) * 100} />
-                      </td>}
+                      {financials && (
+                        <td
+                          className={`num ${rev - cost < 0 ? "loss" : "profit"}`}
+                        >
+                          {money(rev - cost)}
+                        </td>
+                      )}
+                      {financials && (
+                        <td className="num">
+                          <Margin value={((rev - cost) / rev) * 100} />
+                        </td>
+                      )}
                     </tr>
                     {open && financials && (
                       <tr className="fifo-row" key={`${i.productId}-fifo`}>

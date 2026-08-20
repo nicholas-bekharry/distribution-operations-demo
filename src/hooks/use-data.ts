@@ -40,14 +40,21 @@ async function fetchOrders(role: UserRole): Promise<Order[]> {
   const [orderResult, itemResult, fifoResult] = await Promise.all([
     db().from('orders').select('*').is('deleted_at', null).order('ordered_at', { ascending: false }),
     db().from('order_items').select('*'),
-    role === 'admin' ? db().from('fifo_consumptions').select('*') : Promise.resolve({ data: [], error: null }),
+    role === 'admin' ? db().from('fifo_consumptions').select('*') : db().rpc('get_fifo_allocated_quantities'),
   ])
   if (orderResult.error) throw orderResult.error
   if (itemResult.error) throw itemResult.error
   if (fifoResult.error) throw fifoResult.error
   return orderResult.data.map((row) => ({
     id: row.id, number: row.number, customerId: row.customer_id, date: row.ordered_at, status: row.status,
-    items: itemResult.data.filter((item) => item.order_id === row.id).map((item) => ({ productId: item.product_id, quantity: item.quantity, unitPrice: item.unit_price, fifo: fifoResult.data.filter((lot) => lot.order_item_id === item.id).map((lot) => ({ lotId: lot.inventory_lot_id, label: lot.label, quantity: lot.quantity, unitCost: lot.unit_cost })) })),
+    items: itemResult.data.filter((item) => item.order_id === row.id).map((item) => ({
+      productId: item.product_id,
+      quantity: item.quantity,
+      unitPrice: item.unit_price,
+      fifo: role === 'admin'
+        ? fifoResult.data.filter((lot) => lot.order_item_id === item.id).map((lot) => ({ lotId: 'inventory_lot_id' in lot ? String(lot.inventory_lot_id) : '', label: 'label' in lot ? String(lot.label) : '', quantity: Number(lot.quantity), unitCost: 'unit_cost' in lot ? Number(lot.unit_cost) : 0 }))
+        : fifoResult.data.filter((lot) => lot.order_item_id === item.id).map((lot) => ({ lotId: '', label: 'FIFO allocated', quantity: Number(lot.quantity), unitCost: 0 })),
+    })),
   }))
 }
 

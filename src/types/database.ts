@@ -214,6 +214,13 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      get_fifo_allocated_quantities: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          order_item_id: string;
+          quantity: number;
+        }[];
+      };
       add_inventory_purchase: {
         Args: {
           p_supplier: string;

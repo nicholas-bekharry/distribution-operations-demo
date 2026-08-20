@@ -8,7 +8,7 @@ This kit uses QuickBooks as the source of truth for customers, product metadata,
 2. In n8n create a **QuickBooks Online OAuth2** credential with the Accounting scope.
 3. In n8n create a Supabase/server credential using the project URL and **secret/service-role key**. Never use that key in the browser app.
 4. Record the QuickBooks company/realm ID.
-5. In the Intuit app create a webhook endpoint and subscribe to Customer, Item, Invoice, Purchase, and Bill create/update/delete events.
+5. In the Intuit app create a webhook endpoint and subscribe to Customer, Item, and Invoice create/update/delete events.
 6. For self-hosted n8n set `INTUIT_WEBHOOK_VERIFIER_TOKEN` and allow the built-in `crypto` module for the Code node. Restart n8n after changing environment variables.
 
 Reusable REST configuration for Supabase RPC calls:
@@ -100,14 +100,12 @@ If the response array is empty, stop. Otherwise retain `id` as `event_row_id` fo
 
 ### Create/update branches
 
-Configure four Switch branches. Each QuickBooks **Get** node uses `{{ $json.quickbooks_id }}` as its entity ID:
+Configure three Switch branches. Each QuickBooks **Get** node uses `{{ $json.quickbooks_id }}` as its entity ID:
 
 | `entity_type` | QuickBooks resource | Normalize | RPC |
 | --- | --- | --- | --- |
 | `customer` | Customer / Get | `normalize-customer.js` | `sync_quickbooks_customer` |
 | `item` | Item / Get | `normalize-product.js` | `sync_quickbooks_product` |
-| `purchase` | Purchase / Get | `normalize-purchase.js` | `sync_quickbooks_purchase_lot` |
-| `bill` | Bill / Get | `normalize-purchase.js` | `sync_quickbooks_purchase_lot` |
 | `invoice` | Invoice / Get | `normalize-invoice.js` | `sync_quickbooks_invoice` |
 
 If a Get call returns QuickBooks error 610/Object Not Found, route it to the corresponding deletion branch rather than retrying forever.
@@ -119,12 +117,9 @@ invoice deleted:
 POST /rpc/delete_quickbooks_invoice
 Body: {{ { p_order_id: 'qbo:invoice:' + $json.quickbooks_id } }}
 
-purchase or bill deleted:
-POST /rpc/delete_quickbooks_purchase
-Body: {{ { p_purchase_id: 'qbo:' + $json.entity_type + ':' + $json.quickbooks_id } }}
 ```
 
-Customers and Items are normally made inactive rather than hard-deleted. Fetch the entity and send it through its normal sync RPC; `Active: false` becomes `active: false`. If a deleted notification has no fetchable record, update its row by deterministic ID to `active=false, deleted_at=now()` using the service role.
+Customers and Items are normally made inactive rather than hard-deleted. Fetch the entity and send it through its normal sync RPC; `Active: false` becomes `active: false`. If a deleted notification has no fetchable record, update its row by deterministic ID to `active=false, deleted_at=now()` using the service role. Purchase and Bill events are ignored at intake and are never claimed by the queue processor.
 
 ### Complete the event
 
@@ -158,6 +153,13 @@ Query:
   changedSince={{ $json.changedSince }}
 Authentication: predefined QuickBooks credential
 ```
+
+Do not include `Purchase` or `Bill` in the `entities` parameter. The CDC
+normalizer also allowlists Customer, Item, and Invoice so accidental Purchase
+or Bill results are discarded instead of being added to the queue. It always
+returns one batch item with `event_count`, `events`, and `cursor_time`. Configure
+the following IF node as `{{ $json.event_count }} is greater than 0`; send
+`{{ $json.events }}` as the queue-upsert request body on the true branch.
 
 Use the sandbox hostname during development. Add the realm ID to the CDC response with an Edit Fields node, then use `normalize-cdc.js`. Initialize the cursor once:
 

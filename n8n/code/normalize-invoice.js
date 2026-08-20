@@ -2,11 +2,16 @@
 const invoice = $json.Invoice ?? $json;
 const id = String(invoice.Id);
 const balance = Number(invoice.Balance || 0);
-const today = new Date().toISOString().slice(0, 10);
+const torontoDate = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Toronto",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date());
 const status =
   balance === 0
     ? "Paid"
-    : invoice.DueDate && invoice.DueDate < today
+    : invoice.DueDate && invoice.DueDate < torontoDate
       ? "Overdue"
       : "Pending";
 if (!invoice.CustomerRef?.value)
@@ -35,9 +40,11 @@ return {
     id: `qbo:invoice:${id}`,
     number: String(invoice.DocNumber || `QBO-INV-${id}`),
     customer_id: `qbo:customer:${invoice.CustomerRef.value}`,
-    ordered_at: new Date(
-      invoice.TxnDate || invoice.MetaData?.CreateTime || Date.now(),
-    ).toISOString(),
+    // TxnDate is a calendar date without a timezone. Store it at noon UTC so
+    // Toronto formatting cannot shift it to the preceding calendar day.
+    ordered_at: invoice.TxnDate
+      ? `${invoice.TxnDate}T12:00:00.000Z`
+      : new Date(invoice.MetaData?.CreateTime || Date.now()).toISOString(),
     status,
     line_items,
     qbo_updated_at: invoice.MetaData?.LastUpdatedTime || null,

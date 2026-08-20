@@ -28,7 +28,7 @@ import {
 } from "../components/ui";
 import { useAddInventoryLot, useDeleteInventoryLot, useInventory, useOrders, useProducts, useUpdateInventoryLot } from "../hooks/use-data";
 import type { InventoryLot, Product } from "../types";
-import { date, isTodayOrLater, money, torontoDate } from "../utils/format";
+import { date, isTodayOrLater, itemTotals, money, REVENUE_REPORTING_START } from "../utils/format";
 import { useAuth } from "../auth";
 
 type CsvValue = string | number;
@@ -86,7 +86,7 @@ export function InventoryPage() {
         eyebrow="Operations"
         title="Inventory"
         description="Stock levels and FIFO costs are calculated from inventory purchases entered here."
-        action={can("manage_inventory") ? <Link to="/inventory/new" className="button"><PackagePlus /> Add inventory purchase</Link> : undefined}
+        action={can("manage_inventory") ? <Link to="/inventory/new" className="button"><PackagePlus /> Receive inventory</Link> : undefined}
       />
       <section className="metrics three">
         {financials && <Metric
@@ -296,22 +296,76 @@ export function AddPurchasePage() {
   const { data: products = [] } = useProducts();
   const addLot = useAddInventoryLot();
   const [created, setCreated] = useState<PurchaseForm | null>(null);
-  const { register, handleSubmit, control, formState: { errors } } = useForm<PurchaseForm>({
+  const [productSearch, setProductSearch] = useState("");
+  const [showProductSuggestions, setShowProductSuggestions] = useState(false);
+  const { register, handleSubmit, control, setValue, formState: { errors } } = useForm<PurchaseForm>({
     resolver: zodResolver(purchaseSchema),
     defaultValues: { supplier: "", productId: "", quantity: 1, cost: 0, purchaseDate: new Date().toISOString().slice(0, 10) },
   });
   const values = useWatch({ control });
   const product = products.find((item) => item.id === values.productId);
+  const productSuggestions = productSearch.trim()
+    ? products.filter((item) =>
+        [item.name, item.sku, item.description].some((value) =>
+          value.toLowerCase().includes(productSearch.trim().toLowerCase()),
+        ),
+      ).slice(0, 12)
+    : [];
   if (created) return <div className="page narrow"><div className="success-panel"><span><Check /></span><h1>Inventory purchase added</h1><p>The FIFO lot was created and all affected invoice costs were recalculated.</p><Card><div><small>Product</small><b>{products.find((item) => item.id === created.productId)?.name}</b></div><div><small>Lot</small><b>{created.quantity} units × {money(created.cost, 2)}</b></div><div><small>Total value</small><b>{money(created.quantity * created.cost, 2)}</b></div><div><small>Purchase date</small><b>{date(created.purchaseDate, true)}</b></div></Card><Link className="button" to="/inventory">Return to inventory</Link></div></div>;
   return <div className="page narrow">
     <Link className="back" to="/inventory"><ArrowLeft /> Inventory</Link>
-    <PageHeader title="Add inventory purchase" description="Record received inventory as a dated FIFO cost layer." />
+    <PageHeader title="Receive inventory" description="Record received inventory as a dated FIFO cost layer." />
     <form onSubmit={handleSubmit(async (input) => { await addLot.mutateAsync(input); setCreated(input); })}>
       <Card className="form-card">
         <div className="form-section"><div className="form-icon"><Boxes /></div><div><h2>Purchase details</h2><p>The purchase date controls when these units become available for FIFO allocation.</p></div></div>
         <div className="form-grid">
           <label>Supplier<input {...register("supplier")} placeholder="Supplier name" />{errors.supplier && <em>{errors.supplier.message}</em>}</label>
-          <label>Product<select {...register("productId")}><option value="">Select a product</option>{products.map((item) => <option value={item.id} key={item.id}>{item.name} · {item.sku}</option>)}</select>{errors.productId && <em>{errors.productId.message}</em>}</label>
+          <div className="form-field">
+            <label htmlFor="inventory-product-search">Product</label>
+            <div className="product-search-input">
+              <Search />
+              <input
+                id="inventory-product-search"
+                type="search"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded={showProductSuggestions && Boolean(productSearch.trim())}
+                aria-controls="inventory-product-suggestions"
+                value={productSearch}
+                placeholder="Search by product name or SKU"
+                autoComplete="off"
+                onFocus={() => setShowProductSuggestions(true)}
+                onChange={(event) => {
+                  setProductSearch(event.target.value);
+                  setShowProductSuggestions(true);
+                  setValue("productId", "", { shouldValidate: true });
+                }}
+              />
+            </div>
+            {showProductSuggestions && productSearch.trim() && (
+              <div className="product-search-results" id="inventory-product-suggestions" role="listbox">
+                {productSuggestions.map((item) => (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={item.id === values.productId}
+                    key={item.id}
+                    onClick={() => {
+                      setProductSearch(`${item.name} · ${item.sku}`);
+                      setValue("productId", item.id, { shouldValidate: true });
+                      setShowProductSuggestions(false);
+                    }}
+                  >
+                    <b>{item.name} <span>· {item.sku}</span></b>
+                    {item.description && <small>{item.description}</small>}
+                  </button>
+                ))}
+                {!productSuggestions.length && <p>No matching products.</p>}
+              </div>
+            )}
+            <input type="hidden" {...register("productId")} />
+            {errors.productId && <em>{errors.productId.message}</em>}
+          </div>
           <label>Quantity<div className="input-suffix"><input type="number" min="1" {...register("quantity", { valueAsNumber: true })} /><span>units</span></div>{errors.quantity && <em>{errors.quantity.message}</em>}</label>
           <label>Cost per unit<div className="input-prefix"><span>$</span><input type="number" min="0.01" step="0.01" {...register("cost", { valueAsNumber: true })} /><i>CAD</i></div>{errors.cost && <em>{errors.cost.message}</em>}</label>
           <label>Purchase date<input type="date" {...register("purchaseDate")} />{errors.purchaseDate && <em>{errors.purchaseDate.message}</em>}</label>
@@ -319,7 +373,7 @@ export function AddPurchasePage() {
         {product && <div className="lot-preview"><div><span className="lot-icon"><PackagePlus /></span><div><b>FIFO lot preview</b><p>Older dated inventory is consumed first.</p></div></div><dl><div><dt>Product</dt><dd>{product.name}</dd></div><div><dt>Quantity</dt><dd>{values.quantity || 0} units</dd></div><div><dt>Unit cost</dt><dd>{money(values.cost || 0, 2)}</dd></div><div><dt>Total value</dt><dd>{money((values.quantity || 0) * (values.cost || 0), 2)}</dd></div></dl></div>}
       </Card>
       {addLot.error && <div className="form-error">{addLot.error.message}</div>}
-      <div className="form-actions"><Link className="button outline" to="/inventory">Cancel</Link><Button type="submit" disabled={addLot.isPending}><Check /> {addLot.isPending ? "Adding…" : "Add inventory purchase"}</Button></div>
+      <div className="form-actions"><Link className="button outline" to="/inventory">Cancel</Link><Button type="submit" disabled={addLot.isPending}><Check /> {addLot.isPending ? "Receiving…" : "Receive inventory"}</Button></div>
     </form>
   </div>;
 }
@@ -365,7 +419,7 @@ export function ProfitabilityPage() {
     [q, setQ] = useState(""),
     [sort, setSort] = useState("profit"),
     [profitabilityPage, setProfitabilityPage] = useState(1);
-  const reportingStart = torontoDate();
+  const reportingStart = REVENUE_REPORTING_START;
   const reportingOrders = useMemo(
     () => orders.filter((order) => isTodayOrLater(order.date, reportingStart)),
     [orders, reportingStart],
@@ -377,13 +431,15 @@ export function ProfitabilityPage() {
           const items = reportingOrders
               .flatMap((o) => o.items)
               .filter((i) => i.productId === p.id),
-            units = items.reduce((a, i) => a + i.quantity, 0),
-            revenue = items.reduce((a, i) => a + i.quantity * i.unitPrice, 0),
-            cost = items.reduce(
-              (a, i) =>
-                a + i.fifo.reduce((x, l) => x + l.quantity * l.unitCost, 0),
-              0,
-            );
+            totals = items.reduce((sum, item) => {
+              const current = itemTotals(item);
+              return {
+                units: sum.units + current.quantity,
+                revenue: sum.revenue + current.revenue,
+                cost: sum.cost + current.cost,
+              };
+            }, { units: 0, revenue: 0, cost: 0 }),
+            { units, revenue, cost } = totals;
           return {
             p,
             units,
