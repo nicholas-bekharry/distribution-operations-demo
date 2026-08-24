@@ -211,6 +211,30 @@ export type Database = {
         >;
         Relationships: [];
       };
+      calendar_events: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          kind: "meeting" | "deadline";
+          starts_at: string;
+          notes: string;
+          notify_minutes_before: number | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          kind?: "meeting" | "deadline";
+          starts_at: string;
+          notes?: string;
+          notify_minutes_before?: number | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["calendar_events"]["Insert"]>;
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {

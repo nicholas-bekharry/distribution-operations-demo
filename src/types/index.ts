@@ -55,6 +55,14 @@ export type CustomerNote = {
   createdAt: string;
   author: string;
 };
+export type CalendarEvent = {
+  id: string;
+  title: string;
+  kind: "meeting" | "deadline";
+  startsAt: string;
+  notes: string;
+  notifyMinutesBefore: number | null;
+};
 export type ProfitSummary = {
   revenue: number;
   cost: number;

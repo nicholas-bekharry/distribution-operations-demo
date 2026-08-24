@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
-import type { Customer, CustomerNote, InventoryLot, Order, Product } from '../types'
+import type { CalendarEvent, Customer, CustomerNote, InventoryLot, Order, Product } from '../types'
 import { useAuth, type UserRole } from '../auth'
 
 const db = () => {
@@ -68,6 +68,56 @@ export const useOrders = () => {
 }
 export const useProducts = () => useQuery({ queryKey: ['products'], queryFn: fetchProducts, staleTime: 60_000 })
 export const useInventory = () => useQuery({ queryKey: ['inventory'], queryFn: fetchInventory, staleTime: 60_000 })
+
+export const useCalendarEvents = () => {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['calendar-events', user?.id],
+    enabled: Boolean(user),
+    queryFn: async (): Promise<CalendarEvent[]> => {
+      const { data, error } = await db().from('calendar_events').select('*').order('starts_at')
+      if (error) throw error
+      return data.map((row) => ({ id: row.id, title: row.title, kind: row.kind, startsAt: row.starts_at, notes: row.notes, notifyMinutesBefore: row.notify_minutes_before }))
+    },
+  })
+}
+
+export function useAddCalendarEvent() {
+  const client = useQueryClient()
+  const { user } = useAuth()
+  return useMutation({
+    mutationFn: async (input: Omit<CalendarEvent, 'id'>) => {
+      if (!user) throw new Error('You must be signed in')
+      const { error } = await db().from('calendar_events').insert({ user_id: user.id, title: input.title, kind: input.kind, starts_at: input.startsAt, notes: input.notes, notify_minutes_before: input.notifyMinutesBefore })
+      if (error) throw error
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['calendar-events', user?.id] }),
+  })
+}
+
+export function useDeleteCalendarEvent() {
+  const client = useQueryClient()
+  const { user } = useAuth()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await db().from('calendar_events').delete().eq('id', id)
+      if (error) throw error
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['calendar-events', user?.id] }),
+  })
+}
+
+export function useUpdateCalendarEvent() {
+  const client = useQueryClient()
+  const { user } = useAuth()
+  return useMutation({
+    mutationFn: async (input: CalendarEvent) => {
+      const { error } = await db().from('calendar_events').update({ title: input.title, kind: input.kind, starts_at: input.startsAt, notes: input.notes, notify_minutes_before: input.notifyMinutesBefore }).eq('id', input.id)
+      if (error) throw error
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['calendar-events', user?.id] }),
+  })
+}
 
 export function useAddInventoryLot() {
   const client = useQueryClient()

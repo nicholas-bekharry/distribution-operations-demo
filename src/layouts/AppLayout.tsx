@@ -4,6 +4,7 @@ import {
   BarChart3,
   Bell,
   Boxes,
+  CalendarDays,
   Command,
   LayoutDashboard,
   LogOut,
@@ -20,10 +21,11 @@ import {
 import demoLogo from "../assets/demo-logo.svg";
 import { Button } from "../components/ui";
 import { useAuth, type UserRole } from "../auth";
-import { useCustomers, useOrders } from "../hooks/use-data";
+import { useCalendarEvents, useCustomers, useOrders } from "../hooks/use-data";
 
 const nav = [
   ["Dashboard", "/", LayoutDashboard, ["admin"]],
+  ["Calendar", "/calendar", CalendarDays, ["admin", "sales", "warehouse"]],
   ["Customers", "/customers", Users, ["admin", "sales"]],
   ["Orders", "/orders", ShoppingCart, ["admin", "sales"]],
   ["Inventory", "/inventory", Boxes, ["admin", "sales", "warehouse"]],
@@ -36,12 +38,24 @@ export function AppLayout() {
   const { displayName, role, roleLabel, signOut } = useAuth();
   const { data: customers = [] } = useCustomers();
   const { data: orders = [] } = useOrders();
+  const { data: calendarEvents = [] } = useCalendarEvents();
   const [mobile, setMobile] = useState(false),
     [theme, setTheme] = useState(
       () => localStorage.getItem("theme") || "light",
     );
   const [search, setSearch] = useState(""),
     [searchOpen, setSearchOpen] = useState(false);
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+  const [remindersOpen, setRemindersOpen] = useState(false);
+  const [dismissedReminderIds, setDismissedReminderIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(
+        sessionStorage.getItem("dismissed-calendar-reminders") || "[]",
+      );
+    } catch {
+      return [];
+    }
+  });
   const navigate = useNavigate();
   const initials = displayName
     .split(/\s|@/)
@@ -53,6 +67,40 @@ export function AppLayout() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("theme", theme);
   }, [theme]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(Date.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const dueReminders = calendarEvents.filter((event) => {
+    if (event.notifyMinutesBefore === null) return false;
+    const start = new Date(event.startsAt).getTime();
+    return (
+      currentTime >= start - event.notifyMinutesBefore * 60_000 &&
+      currentTime <= start + 24 * 60 * 60_000
+    );
+  });
+  const unseenReminders = dueReminders.filter(
+    (event) => !dismissedReminderIds.includes(event.id),
+  );
+  useEffect(() => {
+    if (!unseenReminders.length) return;
+    const timer = window.setTimeout(() => setRemindersOpen(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [unseenReminders.length]);
+  const dismissReminders = () => {
+    const next = Array.from(
+      new Set([
+        ...dismissedReminderIds,
+        ...unseenReminders.map((event) => event.id),
+      ]),
+    );
+    sessionStorage.setItem(
+      "dismissed-calendar-reminders",
+      JSON.stringify(next),
+    );
+    setDismissedReminderIds(next);
+    setRemindersOpen(false);
+  };
   const results =
     search.length > 1
       ? customers
@@ -156,10 +204,17 @@ export function AppLayout() {
             </Button>
             <Button
               className="icon-button notification"
-              aria-label="Notifications"
+              aria-label={
+                unseenReminders.length
+                  ? `Notifications (${unseenReminders.length} unread)`
+                  : "Notifications"
+              }
+              onClick={() => {
+                if (unseenReminders.length) setRemindersOpen(true);
+              }}
             >
               <Bell />
-              <i />
+              {unseenReminders.length > 0 && <i />}
             </Button>
           </div>
         </header>
@@ -167,6 +222,42 @@ export function AppLayout() {
           <Outlet />
         </main>
       </div>
+      {remindersOpen && unseenReminders.length > 0 && (
+        <div className="modal-backdrop">
+          <section
+            className="modal-card reminder-modal"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="reminder-title"
+          >
+            <div className="reminder-icon"><Bell /></div>
+            <h2 id="reminder-title">Calendar reminder</h2>
+            <p>
+              You have {unseenReminders.length}{" "}
+              {unseenReminders.length === 1 ? "event" : "events"} requiring
+              attention.
+            </p>
+            <div className="reminder-list">
+              {unseenReminders.map((event) => (
+                <div key={event.id}>
+                  <CalendarDays />
+                  <span>
+                    <b>{event.title}</b>
+                    <small>
+                      {new Date(event.startsAt).toLocaleString("en-CA", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}{" "}
+                      · {event.kind}
+                    </small>
+                  </span>
+                </div>
+              ))}
+            </div>
+            <Button onClick={dismissReminders}>Got it</Button>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

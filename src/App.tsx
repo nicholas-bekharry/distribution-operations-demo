@@ -1,6 +1,6 @@
 import { createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { AppLayout } from './layouts/AppLayout'
-import { DashboardPage, CustomersPage, CustomerDetailPage, OrderDetailPage, OrdersPage } from './pages/core'
+import { CalendarPage, DashboardPage, CustomersPage, CustomerDetailPage, OrderDetailPage, OrdersPage } from './pages/core'
 import { AddPurchasePage, InventoryPage, ProductsPage, ProfitabilityPage, SettingsPage } from './pages/operations'
 import { AuthProvider, homeForRole, useAuth, type UserRole } from './auth'
 import { Navigate } from '@tanstack/react-router'
@@ -17,6 +17,7 @@ const protectedPage = (roles: UserRole[], Page: React.ComponentType) =>
 const rootRoute = createRootRoute({ component: AppLayout })
 const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: '/', component: protectedPage(['admin'], DashboardPage) }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/calendar', component: protectedPage(['admin', 'sales', 'warehouse'], CalendarPage) }),
   createRoute({ getParentRoute: () => rootRoute, path: '/customers', component: protectedPage(['admin', 'sales'], CustomersPage) }),
   createRoute({ getParentRoute: () => rootRoute, path: '/customers/$customerId', component: protectedPage(['admin', 'sales'], CustomerDetailPage) }),
   createRoute({ getParentRoute: () => rootRoute, path: '/orders', component: protectedPage(['admin', 'sales'], OrdersPage) }),

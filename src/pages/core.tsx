@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import {
   Area,
@@ -12,6 +12,7 @@ import {
 import {
   AlertTriangle,
   ArrowLeft,
+  ChevronLeft,
   ChevronDown,
   ChevronRight,
   Download,
@@ -19,10 +20,11 @@ import {
   FileText,
   Filter,
   MoreHorizontal,
-  PackageX,
+  Plus,
   Search,
   Trash2,
   TrendingUp,
+  X,
 } from "lucide-react";
 import {
   Badge,
@@ -37,10 +39,14 @@ import {
 } from "../components/ui";
 import {
   useCustomerNotes,
+  useAddCalendarEvent,
+  useCalendarEvents,
   useCustomers,
+  useDeleteCalendarEvent,
   useOrders,
   useProducts,
   useSaveCustomerNotes,
+  useUpdateCalendarEvent,
 } from "../hooks/use-data";
 import {
   date,
@@ -56,14 +62,9 @@ export function DashboardPage() {
   const { displayName } = useAuth();
   const firstName = displayName.trim().split(/[\s@]/)[0] || "there";
   const { data: orders, isLoading, isError } = useOrders(),
-    { data: customers } = useCustomers(),
-    {
-      data: products = [],
-      isLoading: productsLoading,
-      isError: productsError,
-    } = useProducts();
-  if (isLoading || productsLoading) return <Spinner />;
-  if (isError || productsError || !orders) return <ErrorState />;
+    { data: customers } = useCustomers();
+  if (isLoading) return <Spinner />;
+  if (isError || !orders) return <ErrorState />;
   const reportingStart = REVENUE_REPORTING_START;
   const reportingOrders = orders.filter((order) =>
     isTodayOrLater(order.date, reportingStart),
@@ -78,9 +79,6 @@ export function DashboardPage() {
       };
     },
     { revenue: 0, cost: 0, profit: 0 },
-  );
-  const lowProducts = products.filter(
-    (product) => product.stock < product.reorderPoint,
   );
   const end = new Date();
   const chartData = Array.from({ length: 12 }, (_, index) => {
@@ -203,37 +201,7 @@ export function DashboardPage() {
             </AreaChart>
           </ResponsiveContainer>
         </Card>
-        <Card className="alerts-card">
-          <div className="card-head">
-            <div>
-              <h2>Inventory alerts</h2>
-              <p>Items that need your attention</p>
-            </div>
-            <Badge tone={lowProducts.length ? "danger" : "success"}>
-              {lowProducts.length} low
-            </Badge>
-          </div>
-          {lowProducts.slice(0, 3).map((p) => (
-            <div className="alert-row" key={p.id}>
-              <div className="product-icon">
-                <PackageX />
-              </div>
-              <div>
-                <b>{p.name}</b>
-                <small>
-                  {p.sku} · Reorder at {p.reorderPoint}
-                </small>
-              </div>
-              <div className="stock-low">
-                <b>{p.stock}</b>
-                <small>in stock</small>
-              </div>
-            </div>
-          ))}
-          <Link className="card-link" to="/inventory">
-            View all inventory <ChevronRight />
-          </Link>
-        </Card>
+        <DashboardCalendar />
       </section>
       <Card className="table-card">
         <div className="card-head">
@@ -249,6 +217,116 @@ export function DashboardPage() {
       </Card>
     </div>
   );
+}
+
+function localDateTimeValue(date: Date) {
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
+
+export function CalendarPage() {
+  return <div className="page calendar-page">
+    <PageHeader eyebrow="Schedule" title="Calendar" description="Manage your meetings, deadlines, and reminders." />
+    <DashboardCalendar />
+  </div>;
+}
+
+function DashboardCalendar() {
+  const { data: events = [] } = useCalendarEvents();
+  const addEvent = useAddCalendarEvent();
+  const deleteEvent = useDeleteCalendarEvent();
+  const updateEvent = useUpdateCalendarEvent();
+  const today = useMemo(() => new Date(), []);
+  const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const [selected, setSelected] = useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate()));
+  const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState("");
+  const [kind, setKind] = useState<"meeting" | "deadline">("meeting");
+  const [startsAt, setStartsAt] = useState(() => localDateTimeValue(today));
+  const [notes, setNotes] = useState("");
+  const [notifyBefore, setNotifyBefore] = useState("15");
+  const monthKey = (value: Date) => `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}`;
+  const selectedEvents = events.filter((event) => monthKey(new Date(event.startsAt)) === monthKey(selected));
+  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
+  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+  const cells = Array.from({ length: firstDay + days }, (_, index) => index < firstDay ? null : index - firstDay + 1);
+  const openAdd = (day = selected) => {
+    setSelected(day);
+    const initial = new Date(day);
+    initial.setHours(9, 0, 0, 0);
+    setStartsAt(localDateTimeValue(initial));
+    setTitle("");
+    setKind("meeting");
+    setNotes("");
+    setNotifyBefore("15");
+    setEditingId(null);
+    setAdding(true);
+  };
+  const openEdit = (event: (typeof events)[number]) => {
+    const eventDate = new Date(event.startsAt);
+    setSelected(new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate()));
+    setMonth(new Date(eventDate.getFullYear(), eventDate.getMonth(), 1));
+    setTitle(event.title);
+    setKind(event.kind);
+    setStartsAt(localDateTimeValue(eventDate));
+    setNotes(event.notes);
+    setNotifyBefore(event.notifyMinutesBefore === null ? "none" : String(event.notifyMinutesBefore));
+    setEditingId(event.id);
+    setAdding(true);
+  };
+  return <>
+    <Card className="alerts-card calendar-card">
+      <div className="card-head calendar-heading">
+        <div><h2>Calendar</h2><p>Meetings and deadlines</p></div>
+        <Button className="small" onClick={() => openAdd()}><Plus /> Add</Button>
+      </div>
+      <div className="calendar-nav">
+        <Button className="icon-button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft /></Button>
+        <div className="calendar-period">
+          <select aria-label="Calendar month" value={month.getMonth()} onChange={(event) => setMonth(new Date(month.getFullYear(), Number(event.target.value), 1))}>
+            {Array.from({ length: 12 }, (_, index) => <option key={index} value={index}>{new Date(2000, index, 1).toLocaleDateString("en-CA", { month: "long" })}</option>)}
+          </select>
+          <input aria-label="Calendar year" type="number" min="1" max="9999" value={month.getFullYear()} onChange={(event) => { const year = Number(event.target.value); if (year >= 1 && year <= 9999) { const next = new Date(month); next.setFullYear(year); setMonth(next); } }} />
+        </div>
+        <Button className="icon-button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight /></Button>
+      </div>
+      <div className="calendar-grid calendar-weekdays">{["S", "M", "T", "W", "T", "F", "S"].map((label, i) => <span key={`${label}-${i}`}>{label}</span>)}</div>
+      <div className="calendar-grid">
+        {cells.map((day, index) => {
+          if (!day) return <span key={`blank-${index}`} />;
+          const value = new Date(month.getFullYear(), month.getMonth(), day);
+          const hasEvent = events.some((event) => monthKey(new Date(event.startsAt)) === monthKey(value));
+          const isToday = monthKey(value) === monthKey(today);
+          const isSelected = monthKey(value) === monthKey(selected);
+          return <button key={day} className={`${isToday ? "today" : ""} ${isSelected ? "selected" : ""}`} onClick={() => setSelected(value)} onDoubleClick={() => openAdd(value)}>{day}{hasEvent && <i />}</button>;
+        })}
+      </div>
+      <div className="calendar-agenda">
+        <b>{selected.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}</b>
+        {selectedEvents.length ? selectedEvents.map((event) => <div className={`calendar-event ${event.kind}`} key={event.id}>
+          <div><strong>{event.title}</strong><small>{new Date(event.startsAt).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" })} · {event.kind}</small></div>
+          <span className="calendar-event-actions"><Button className="calendar-action edit" onClick={() => openEdit(event)}>Edit</Button><Button className="calendar-action delete" onClick={() => deleteEvent.mutate(event.id)}>Delete</Button></span>
+        </div>) : <p>No events scheduled.</p>}
+      </div>
+    </Card>
+    {adding && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAdding(false); }}>
+      <section className="modal-card calendar-modal" role="dialog" aria-modal="true" aria-labelledby="calendar-event-title">
+        <div className="modal-head"><div><h2 id="calendar-event-title">{editingId ? "Edit event" : "Add to calendar"}</h2><p>{editingId ? "Update the event details or its reminder." : "Schedule a meeting or deadline and choose when to be reminded."}</p></div><Button className="icon-button" aria-label="Close" onClick={() => setAdding(false)}><X /></Button></div>
+        <form onSubmit={async (event) => { event.preventDefault(); const values = { title: title.trim(), kind, startsAt: new Date(startsAt).toISOString(), notes: notes.trim(), notifyMinutesBefore: notifyBefore === "none" ? null : Number(notifyBefore) }; if (editingId) await updateEvent.mutateAsync({ id: editingId, ...values }); else await addEvent.mutateAsync(values); setTitle(""); setNotes(""); setEditingId(null); setAdding(false); }}>
+          <div className="form-grid">
+            <label className="calendar-title-field">Title<input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Quarterly planning" /></label>
+            <label>Type<select value={kind} onChange={(e) => setKind(e.target.value as "meeting" | "deadline")}><option value="meeting">Meeting</option><option value="deadline">Deadline</option></select></label>
+            <label>Date and time<input required type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></label>
+            <label>Notify me<select value={notifyBefore} onChange={(e) => setNotifyBefore(e.target.value)}><option value="none">No notification</option><option value="0">At event time</option><option value="15">15 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label>
+            <label className="calendar-title-field">Notes<textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional details" /></label>
+          </div>
+          {(addEvent.isError || updateEvent.isError) && <div className="form-error">Could not save this event. Please try again.</div>}
+          <div className="form-actions"><Button type="button" className="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" disabled={addEvent.isPending || updateEvent.isPending}>{editingId ? "Save changes" : "Save event"}</Button></div>
+        </form>
+      </section>
+    </div>}
+  </>;
 }
 
 function OrdersTable({
