@@ -5,6 +5,7 @@ import {
   Bell,
   Boxes,
   CalendarDays,
+  CircleDollarSign,
   Command,
   LayoutDashboard,
   LogOut,
@@ -22,6 +23,144 @@ import demoLogo from "../assets/demo-logo.svg";
 import { Button } from "../components/ui";
 import { useAuth, type UserRole } from "../auth";
 import { useCalendarEvents, useCustomers, useOrders } from "../hooks/use-data";
+
+type ExchangeRate = {
+  date: string;
+  value: number;
+};
+
+const EXCHANGE_RATE_CACHE_KEY = "bank-of-canada-usd-cad-rate";
+
+function UsExchangeRate() {
+  const [rate, setRate] = useState<ExchangeRate | null>(() => {
+    try {
+      const cached = JSON.parse(
+        localStorage.getItem(EXCHANGE_RATE_CACHE_KEY) || "null",
+      ) as { fetchedOn?: string; rate?: ExchangeRate } | null;
+      return cached?.rate ?? null;
+    } catch {
+      return null;
+    }
+  });
+  const [loading, setLoading] = useState(!rate);
+
+  useEffect(() => {
+    const getTorontoClock = () => {
+      const parts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Toronto",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        weekday: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(new Date());
+      const part = (type: Intl.DateTimeFormatPartTypes) =>
+        parts.find((item) => item.type === type)?.value ?? "";
+      return {
+        date: `${part("year")}-${part("month")}-${part("day")}`,
+        minutes: Number(part("hour")) * 60 + Number(part("minute")),
+      };
+    };
+
+    let cachedRate: ExchangeRate | undefined;
+    let lastCheckedOn: string | undefined;
+    try {
+      const cached = JSON.parse(
+        localStorage.getItem(EXCHANGE_RATE_CACHE_KEY) || "null",
+      ) as { fetchedOn?: string; rate?: ExchangeRate } | null;
+      cachedRate = cached?.rate;
+      lastCheckedOn = cached?.fetchedOn;
+    } catch {
+      // A malformed cache should not prevent a fresh request.
+    }
+
+    const controller = new AbortController();
+    const fetchRate = (checkedOn?: string) => {
+      if (checkedOn) lastCheckedOn = checkedOn;
+      void fetch(
+        "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=1",
+        { signal: controller.signal },
+      )
+        .then((response) => {
+          if (!response.ok) throw new Error("Exchange-rate request failed");
+          return response.json() as Promise<{
+            observations?: Array<{ d?: string; FXUSDCAD?: { v?: string } }>;
+          }>;
+        })
+        .then((data) => {
+          const observation = data.observations?.[0];
+          const value = Number(observation?.FXUSDCAD?.v);
+          if (!observation?.d || !Number.isFinite(value)) {
+            throw new Error("Exchange-rate response was incomplete");
+          }
+          const nextRate = { date: observation.d, value };
+          setRate(nextRate);
+          localStorage.setItem(
+            EXCHANGE_RATE_CACHE_KEY,
+            JSON.stringify({ fetchedOn: checkedOn, rate: nextRate }),
+          );
+        })
+        .catch((error: unknown) => {
+          if (!(error instanceof DOMException && error.name === "AbortError")) {
+            // Keep showing a previously cached rate if the refresh fails.
+          }
+        })
+        .finally(() => setLoading(false));
+    };
+
+    const checkSchedule = () => {
+      const clock = getTorontoClock();
+      if (
+        clock.minutes >= 16 * 60 + 30 &&
+        lastCheckedOn !== clock.date
+      ) {
+        fetchRate(clock.date);
+      }
+    };
+
+    const clock = getTorontoClock();
+    const afterPublication = clock.minutes >= 16 * 60 + 30;
+    if (!cachedRate) {
+      fetchRate(afterPublication ? clock.date : undefined);
+    } else {
+      checkSchedule();
+    }
+    const scheduleTimer = window.setInterval(checkSchedule, 30_000);
+
+    return () => {
+      controller.abort();
+      window.clearInterval(scheduleTimer);
+    };
+  }, []);
+
+  const formattedDate = rate
+    ? new Date(`${rate.date}T12:00:00`).toLocaleDateString("en-CA", {
+        month: "short",
+        day: "numeric",
+      })
+    : "";
+
+  return (
+    <div
+      className="exchange-rate"
+      title={
+        rate
+          ? `Bank of Canada daily rate for ${rate.date}`
+          : "Bank of Canada exchange rate unavailable"
+      }
+      aria-live="polite"
+    >
+      <CircleDollarSign />
+      <span>
+        <small>USD / CAD</small>
+        <b>{rate ? rate.value.toFixed(4) : loading ? "Loading…" : "Unavailable"}</b>
+      </span>
+      {rate && <time dateTime={rate.date}>{formattedDate}</time>}
+    </div>
+  );
+}
 
 const nav = [
   ["Dashboard", "/", LayoutDashboard, ["admin"]],
@@ -194,6 +333,7 @@ export function AppLayout() {
               </div>
             )}
           </div>
+          <UsExchangeRate />
           <div className="top-actions">
             <Button
               className="icon-button"

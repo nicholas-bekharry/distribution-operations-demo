@@ -423,6 +423,41 @@ button:disabled {
   display: flex;
   gap: 7px;
 }
+.exchange-rate {
+  min-width: 164px;
+  height: 44px;
+  margin-left: 18px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface2);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.exchange-rate > svg {
+  width: 20px;
+  flex: 0 0 auto;
+  color: var(--green);
+}
+.exchange-rate > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.exchange-rate small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.exchange-rate b { font-size: 14px; }
+.exchange-rate time {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 10px;
+}
 .button {
   border: 1px solid var(--primary);
   background: var(--primary);
@@ -2038,6 +2073,12 @@ select:focus {
   .global-search input {
     padding-right: 10px;
   }
+  .exchange-rate {
+    min-width: 112px;
+    margin-left: 4px;
+    padding-inline: 8px;
+  }
+  .exchange-rate time { display: none; }
   .page {
     padding: 22px 14px 45px;
   }
@@ -2167,6 +2208,13 @@ select:focus {
   .top-actions {
     gap: 0;
   }
+  .exchange-rate {
+    min-width: 82px;
+    height: 40px;
+    gap: 5px;
+  }
+  .exchange-rate > svg { display: none; }
+  .exchange-rate b { font-size: 12px; }
   .fifo-row > td {
     padding-left: 12px;
   }
