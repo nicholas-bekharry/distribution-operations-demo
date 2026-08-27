@@ -65,20 +65,35 @@ function UsExchangeRate() {
     };
 
     let cachedRate: ExchangeRate | undefined;
-    let lastCheckedOn: string | undefined;
+    let lastFetchedOn: string | undefined;
+    let lastUpdatedOn: string | undefined;
+    let nextAttemptAt = 0;
+    let requestInFlight = false;
     try {
       const cached = JSON.parse(
         localStorage.getItem(EXCHANGE_RATE_CACHE_KEY) || "null",
-      ) as { fetchedOn?: string; rate?: ExchangeRate } | null;
+      ) as {
+        checkedOn?: string;
+        fetchedOn?: string;
+        rate?: ExchangeRate;
+      } | null;
       cachedRate = cached?.rate;
-      lastCheckedOn = cached?.fetchedOn;
+      lastFetchedOn = cached?.checkedOn ?? cached?.fetchedOn;
+      // Older clients recorded the attempt date even when Valet still returned
+      // the previous day's rate. Trust the marker only when the dates agree.
+      lastUpdatedOn =
+        lastFetchedOn === cached?.rate?.date ? lastFetchedOn : undefined;
     } catch {
       // A malformed cache should not prevent a fresh request.
     }
 
     const controller = new AbortController();
     const fetchRate = (checkedOn?: string) => {
-      if (checkedOn) lastCheckedOn = checkedOn;
+      if (requestInFlight) return;
+      requestInFlight = true;
+      // Valet can publish shortly after 16:30. Back off if the request fails or
+      // still returns the previous business day's observation.
+      nextAttemptAt = Date.now() + 5 * 60_000;
       void fetch(
         "https://www.bankofcanada.ca/valet/observations/FXUSDCAD/json?recent=1",
         { signal: controller.signal },
@@ -97,9 +112,11 @@ function UsExchangeRate() {
           }
           const nextRate = { date: observation.d, value };
           setRate(nextRate);
+          if (checkedOn) lastFetchedOn = checkedOn;
+          if (checkedOn === observation.d) lastUpdatedOn = checkedOn;
           localStorage.setItem(
             EXCHANGE_RATE_CACHE_KEY,
-            JSON.stringify({ fetchedOn: checkedOn, rate: nextRate }),
+            JSON.stringify({ checkedOn, rate: nextRate }),
           );
         })
         .catch((error: unknown) => {
@@ -107,23 +124,27 @@ function UsExchangeRate() {
             // Keep showing a previously cached rate if the refresh fails.
           }
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          requestInFlight = false;
+          setLoading(false);
+        });
     };
 
     const checkSchedule = () => {
       const clock = getTorontoClock();
+      const afterPublication = clock.minutes >= 16 * 60 + 30;
       if (
-        clock.minutes >= 16 * 60 + 30 &&
-        lastCheckedOn !== clock.date
+        (lastFetchedOn !== clock.date ||
+          (afterPublication && lastUpdatedOn !== clock.date)) &&
+        Date.now() >= nextAttemptAt
       ) {
         fetchRate(clock.date);
       }
     };
 
     const clock = getTorontoClock();
-    const afterPublication = clock.minutes >= 16 * 60 + 30;
     if (!cachedRate) {
-      fetchRate(afterPublication ? clock.date : undefined);
+      fetchRate(clock.date);
     } else {
       checkSchedule();
     }
