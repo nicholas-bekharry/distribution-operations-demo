@@ -1,7 +1,7 @@
 import { createRootRoute, createRoute, createRouter, RouterProvider } from '@tanstack/react-router'
 import { AppLayout } from './layouts/AppLayout'
 import { CalendarPage, DashboardPage, CustomersPage, CustomerDetailPage, OrderDetailPage, OrdersPage } from './pages/core'
-import { AddPurchasePage, InventoryPage, ProductsPage, ProfitabilityPage, SettingsPage } from './pages/operations'
+import { AddPurchasePage, InventoryPage, ProductsPage, ProfitabilityPage, QuoteCalculatorPage, SettingsPage } from './pages/operations'
 import { AuthProvider, homeForRole, useAuth, type UserRole } from './auth'
 import { Navigate } from '@tanstack/react-router'
 import { LoginPage } from './pages/LoginPage'
@@ -26,6 +26,7 @@ const routes = [
   createRoute({ getParentRoute: () => rootRoute, path: '/inventory/new', component: protectedPage(['admin', 'warehouse'], AddPurchasePage) }),
   createRoute({ getParentRoute: () => rootRoute, path: '/products', component: protectedPage(['admin', 'sales'], ProductsPage) }),
   createRoute({ getParentRoute: () => rootRoute, path: '/profitability', component: protectedPage(['admin'], ProfitabilityPage) }),
+  createRoute({ getParentRoute: () => rootRoute, path: '/quote-calculator', component: protectedPage(['admin'], QuoteCalculatorPage) }),
   createRoute({ getParentRoute: () => rootRoute, path: '/settings', component: protectedPage(['admin', 'sales'], SettingsPage) }),
 ]
 const router = createRouter({ routeTree: rootRoute.addChildren(routes) })

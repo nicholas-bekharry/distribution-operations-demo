@@ -49,10 +49,12 @@ import {
   useUpdateCalendarEvent,
 } from "../hooks/use-data";
 import {
+  addMoney,
   date,
   isTodayOrLater,
   itemTotals,
   money,
+  multiplyMoney,
   orderTotals,
   REVENUE_REPORTING_START,
 } from "../utils/format";
@@ -73,9 +75,9 @@ export function DashboardPage() {
     (sum, order) => {
       const current = orderTotals(order);
       return {
-        revenue: sum.revenue + current.revenue,
-        cost: sum.cost + current.cost,
-        profit: sum.profit + current.profit,
+        revenue: addMoney(sum.revenue, current.revenue),
+        cost: addMoney(sum.cost, current.cost),
+        profit: addMoney(sum.profit, current.profit),
       };
     },
     { revenue: 0, cost: 0, profit: 0 },
@@ -94,16 +96,16 @@ export function DashboardPage() {
       (sum, order) => {
         const value = orderTotals(order);
         return {
-          revenue: sum.revenue + value.revenue,
-          profit: sum.profit + value.profit,
+          revenue: addMoney(sum.revenue, value.revenue),
+          profit: addMoney(sum.profit, value.profit),
         };
       },
       { revenue: 0, profit: 0 },
     );
     return {
       m: month.toLocaleDateString("en-CA", { month: "short" }),
-      revenue: Math.round(monthTotals.revenue / 1000),
-      profit: Math.round(monthTotals.profit / 1000),
+      revenue: monthTotals.revenue,
+      profit: monthTotals.profit,
     };
   });
   return (
@@ -181,9 +183,9 @@ export function DashboardPage() {
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tickFormatter={(v) => `$${v}k`}
+                tickFormatter={(value) => money(Number(value))}
               />
-              <Tooltip formatter={(v) => [`$${v}k`]} />
+              <Tooltip formatter={(value) => [money(Number(value))]} />
               <Area
                 type="monotone"
                 dataKey="revenue"
@@ -460,7 +462,7 @@ export function CustomersPage() {
             totals = co.reduce(
               (a, o) => {
                 const t = orderTotals(o);
-                return { r: a.r + t.revenue, p: a.p + t.profit };
+                return { r: addMoney(a.r, t.revenue), p: addMoney(a.p, t.profit) };
               },
               { r: 0, p: 0 },
             );
@@ -529,9 +531,9 @@ export function CustomerDetailPage() {
       (a, o) => {
         const t = orderTotals(o);
         return {
-          revenue: a.revenue + t.revenue,
-          cost: a.cost + t.cost,
-          profit: a.profit + t.profit,
+          revenue: addMoney(a.revenue, t.revenue),
+          cost: addMoney(a.cost, t.cost),
+          profit: addMoney(a.profit, t.profit),
         };
       },
       { revenue: 0, cost: 0, profit: 0 },
@@ -740,19 +742,10 @@ function PurchasedProducts({
           .map((item) => ({ order, item })),
       );
       const qty = purchases.reduce((sum, x) => sum + x.item.quantity, 0);
-      const paid = purchases.reduce(
-        (sum, x) => sum + x.item.quantity * x.item.unitPrice,
-        0,
-      );
-      const cost = purchases.reduce(
-        (sum, x) =>
-          sum +
-          x.item.fifo.reduce(
-            (fifoSum, layer) => fifoSum + layer.quantity * layer.unitCost,
-            0,
-          ),
-        0,
-      );
+      const paid = addMoney(...purchases.map((x) => multiplyMoney(x.item.unitPrice, x.item.quantity)));
+      const cost = addMoney(...purchases.flatMap((x) =>
+        x.item.fifo.map((layer) => multiplyMoney(layer.unitCost, layer.quantity)),
+      ));
       return { p, purchases, qty, paid, cost };
     })
     .filter((x) => x.qty)
@@ -826,11 +819,7 @@ function PurchasedProducts({
                                 new Date(a.order.date).getTime(),
                             )
                             .map(({ order, item }) => {
-                              const lineCost = item.fifo.reduce(
-                                (sum, layer) =>
-                                  sum + layer.quantity * layer.unitCost,
-                                0,
-                              );
+                              const lineCost = addMoney(...item.fifo.map((layer) => multiplyMoney(layer.unitCost, layer.quantity)));
                               return (
                                 <section
                                   className="purchase-event"
@@ -864,7 +853,7 @@ function PurchasedProducts({
                                         <dt>Total paid</dt>
                                         <dd>
                                           {money(
-                                            item.quantity * item.unitPrice,
+                                            multiplyMoney(item.unitPrice, item.quantity),
                                             2,
                                           )}
                                         </dd>
@@ -903,7 +892,7 @@ function PurchasedProducts({
                                             </span>
                                             <b>
                                               {money(
-                                                layer.quantity * layer.unitCost,
+                                                multiplyMoney(layer.unitCost, layer.quantity),
                                                 2,
                                               )}
                                             </b>
@@ -1083,10 +1072,7 @@ export function OrderDetailPage() {
             <tbody>
               {o.items.map((i) => {
                 const p = products.find((p) => p.id === i.productId)!,
-                  cost = i.fifo.reduce(
-                    (a, l) => a + l.quantity * l.unitCost,
-                    0,
-                  ),
+                  cost = itemTotals(i).cost,
                   rev = itemTotals(i).revenue,
                   open = expanded.includes(i.productId);
                 return (
@@ -1150,7 +1136,7 @@ export function OrderDetailPage() {
                                   <span>
                                     {l.quantity} units × {money(l.unitCost, 2)}
                                   </span>
-                                  <b>{money(l.quantity * l.unitCost, 2)}</b>
+                                  <b>{money(multiplyMoney(l.unitCost, l.quantity), 2)}</b>
                                 </div>
                               ))}
                               <div className="fifo-total">

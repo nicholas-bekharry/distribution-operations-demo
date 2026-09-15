@@ -5,6 +5,7 @@ import {
   Bell,
   Boxes,
   CalendarDays,
+  Calculator,
   CircleDollarSign,
   Command,
   LayoutDashboard,
@@ -191,6 +192,7 @@ const nav = [
   ["Inventory", "/inventory", Boxes, ["admin", "sales", "warehouse"]],
   ["Products", "/products", PackageSearch, ["admin", "sales"]],
   ["Profitability", "/profitability", BarChart3, ["admin"]],
+  ["Quote Calculator", "/quote-calculator", Calculator, ["admin"]],
   ["Settings", "/settings", Settings, ["admin", "sales"]],
 ] as const;
 

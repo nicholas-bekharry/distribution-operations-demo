@@ -2,7 +2,13 @@ import type { Order, OrderItem } from '../types'
 
 export const REVENUE_REPORTING_START = '2026-08-17'
 
-export const money = (n: number, decimals = 0) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(n)
+export const roundMoney = (value: number) => {
+  if (!Number.isFinite(value)) return 0
+  return Math.round((value + Math.sign(value) * Number.EPSILON) * 100) / 100
+}
+export const addMoney = (...values: number[]) => values.reduce((cents, value) => cents + Math.round(roundMoney(value) * 100), 0) / 100
+export const multiplyMoney = (value: number, quantity: number) => roundMoney(value * quantity)
+export const money = (n: number, decimals = 2) => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(roundMoney(n))
 export const date = (d: string, long = false) => {
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d)
   const value = dateOnly
@@ -30,15 +36,14 @@ export const isTodayOrLater = (value: string, today = torontoDate()) => {
 export const cn = (...classes: (string | false | null | undefined)[]) => classes.filter(Boolean).join(' ')
 export const itemTotals = (item: OrderItem) => {
   const quantity = item.quantity
-  const revenue = quantity * item.unitPrice
-  const cost = item.fifo.reduce((sum, lot) => sum + lot.quantity * lot.unitCost, 0)
-  return { quantity, revenue, cost, profit: revenue - cost }
+  const revenue = multiplyMoney(item.unitPrice, quantity)
+  const cost = addMoney(...item.fifo.map((lot) => multiplyMoney(lot.unitCost, lot.quantity)))
+  return { quantity, revenue, cost, profit: roundMoney(revenue - cost) }
 }
 export const orderTotals = (order: Order) => {
-  const totals = order.items.reduce((sum, item) => {
-    const current = itemTotals(item)
-    return { revenue: sum.revenue + current.revenue, cost: sum.cost + current.cost }
-  }, { revenue: 0, cost: 0 })
-  const { revenue, cost } = totals
-  return { revenue, cost, profit: revenue - cost, margin: revenue ? ((revenue - cost) / revenue) * 100 : 0 }
+  const items = order.items.map(itemTotals)
+  const revenue = addMoney(...items.map((item) => item.revenue))
+  const cost = addMoney(...items.map((item) => item.cost))
+  const profit = roundMoney(revenue - cost)
+  return { revenue, cost, profit, margin: revenue ? (profit / revenue) * 100 : 0 }
 }
