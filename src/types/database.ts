@@ -16,6 +16,7 @@ export type Database = {
           role: "admin" | "sales" | "warehouse";
           created_at: string;
           updated_at: string;
+          fiscal_year_start: string;
         };
         Insert: {
           id: string;
@@ -26,6 +27,7 @@ export type Database = {
           full_name?: string;
           role?: "admin" | "sales" | "warehouse";
           updated_at?: string;
+          fiscal_year_start?: string;
         };
         Relationships: [];
       };
@@ -245,6 +247,7 @@ export type Database = {
           quantity: number;
         }[];
       };
+      set_fiscal_year_start: { Args: { p_start: string }; Returns: string };
       add_inventory_purchase: {
         Args: {
           p_supplier: string;

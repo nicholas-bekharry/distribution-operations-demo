@@ -47,6 +47,7 @@ import {
   useProducts,
   useSaveCustomerNotes,
   useUpdateCalendarEvent,
+  useFiscalYearStart,
 } from "../hooks/use-data";
 import {
   addMoney,
@@ -56,21 +57,66 @@ import {
   money,
   multiplyMoney,
   orderTotals,
-  REVENUE_REPORTING_START,
 } from "../utils/format";
 import { useAuth } from "../auth";
 
 export function DashboardPage() {
   const { displayName } = useAuth();
+  const { data: fiscalYearStart } = useFiscalYearStart();
   const firstName = displayName.trim().split(/[\s@]/)[0] || "there";
   const { data: orders, isLoading, isError } = useOrders(),
-    { data: customers } = useCustomers();
+    { data: customers } = useCustomers(),
+    { data: products } = useProducts();
+  const [range, setRange] = useState("12");
+  const [customerId, setCustomerId] = useState("all");
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [status, setStatus] = useState("all");
+  const [productId, setProductId] = useState("all");
+  const [productSearch, setProductSearch] = useState("");
   if (isLoading) return <Spinner />;
   if (isError || !orders) return <ErrorState />;
-  const reportingStart = REVENUE_REPORTING_START;
-  const reportingOrders = orders.filter((order) =>
-    isTodayOrLater(order.date, reportingStart),
-  );
+  const reportingStart = fiscalYearStart || "2026-08-17";
+  const end = new Date();
+  const earliestOrder = orders
+    .filter((order) => isTodayOrLater(order.date, reportingStart))
+    .reduce(
+      (earliest, order) => Math.min(earliest, new Date(order.date).getTime()),
+      end.getTime(),
+    );
+  const rangeStart =
+    range === "fiscal"
+      ? new Date(`${reportingStart}T00:00:00`)
+      : range === "month"
+        ? new Date(end.getFullYear(), end.getMonth(), 1)
+        : range === "all"
+          ? new Date(
+              new Date(earliestOrder).getFullYear(),
+              new Date(earliestOrder).getMonth(),
+              1,
+            )
+          : new Date(end.getFullYear(), end.getMonth() - Number(range) + 1, 1);
+  const months =
+    range === "month"
+      ? 1
+      : range === "all"
+        ? (end.getFullYear() - rangeStart.getFullYear()) * 12 +
+          end.getMonth() -
+          rangeStart.getMonth() +
+          1
+        : range === "fiscal"
+          ? 12
+          : Number(range);
+  const reportingOrders = orders.filter((order) => {
+    const orderDate = new Date(order.date);
+    return (
+      isTodayOrLater(order.date, reportingStart) &&
+      orderDate >= rangeStart &&
+      (customerId === "all" || order.customerId === customerId) &&
+      (status === "all" || order.status === status) &&
+      (productId === "all" ||
+        order.items.some((item) => item.productId === productId))
+    );
+  });
   const totals = reportingOrders.reduce(
     (sum, order) => {
       const current = orderTotals(order);
@@ -82,32 +128,88 @@ export function DashboardPage() {
     },
     { revenue: 0, cost: 0, profit: 0 },
   );
-  const end = new Date();
-  const chartData = Array.from({ length: 12 }, (_, index) => {
-    const month = new Date(end.getFullYear(), end.getMonth() - 11 + index, 1);
-    const monthOrders = reportingOrders.filter((order) => {
-      const value = new Date(order.date);
-      return (
-        value.getFullYear() === month.getFullYear() &&
-        value.getMonth() === month.getMonth()
-      );
-    });
-    const monthTotals = monthOrders.reduce(
-      (sum, order) => {
-        const value = orderTotals(order);
-        return {
-          revenue: addMoney(sum.revenue, value.revenue),
-          profit: addMoney(sum.profit, value.profit),
-        };
-      },
-      { revenue: 0, profit: 0 },
-    );
-    return {
-      m: month.toLocaleDateString("en-CA", { month: "short" }),
-      revenue: monthTotals.revenue,
-      profit: monthTotals.profit,
-    };
-  });
+  const chartData =
+    range === "month"
+      ? Array.from({ length: end.getDate() }, (_, index) => {
+          const day = new Date(
+            rangeStart.getFullYear(),
+            rangeStart.getMonth(),
+            index + 1,
+          );
+          const dayOrders = reportingOrders.filter((order) => {
+            const value = new Date(order.date);
+            return (
+              value.getFullYear() === day.getFullYear() &&
+              value.getMonth() === day.getMonth() &&
+              value.getDate() === day.getDate()
+            );
+          });
+          const dayTotals = dayOrders.reduce(
+            (sum, order) => {
+              const value = orderTotals(order);
+              return {
+                revenue: addMoney(sum.revenue, value.revenue),
+                profit: addMoney(sum.profit, value.profit),
+              };
+            },
+            { revenue: 0, profit: 0 },
+          );
+          return {
+            m: day.toLocaleDateString("en-CA", {
+              month: "short",
+              day: "numeric",
+            }),
+            revenue: dayTotals.revenue,
+            profit: dayTotals.profit,
+          };
+        })
+      : Array.from({ length: months }, (_, index) => {
+          const month = new Date(
+            rangeStart.getFullYear(),
+            rangeStart.getMonth() + index,
+            1,
+          );
+          const monthOrders = reportingOrders.filter((order) => {
+            const value = new Date(order.date);
+            return (
+              value.getFullYear() === month.getFullYear() &&
+              value.getMonth() === month.getMonth()
+            );
+          });
+          const monthTotals = monthOrders.reduce(
+            (sum, order) => {
+              const value = orderTotals(order);
+              return {
+                revenue: addMoney(sum.revenue, value.revenue),
+                profit: addMoney(sum.profit, value.profit),
+              };
+            },
+            { revenue: 0, profit: 0 },
+          );
+          return {
+            // All-time ranges can contain the same month in multiple years.
+            // Include the year so those buckets cannot be mistaken for one
+            // another in the chart and tooltip.
+            m: month.toLocaleDateString(
+              "en-CA",
+              range === "all"
+                ? { month: "short", year: "numeric" }
+                : { month: "short" },
+            ),
+            revenue: monthTotals.revenue,
+            profit: monthTotals.profit,
+          };
+        });
+  const chartValues = chartData.flatMap(({ revenue, profit }) => [
+    revenue,
+    profit,
+  ]);
+  const chartMin = Math.min(...chartValues, 0);
+  const chartMax = Math.max(...chartValues, 0);
+  const chartDomain: [number, number] = [
+    chartMin < 0 ? Math.floor(chartMin * 1.1) : 0,
+    chartMax > 0 ? Math.ceil(chartMax * 1.1) : 1,
+  ];
   return (
     <div className="page">
       <PageHeader
@@ -120,6 +222,70 @@ export function DashboardPage() {
           </Button>
         }
       />
+      <div className="dashboard-filters chart-filters">
+        <select
+          aria-label="Chart time period"
+          value={range}
+          onChange={(event) => setRange(event.target.value)}
+        >
+          <option value="3">Last 3 months</option>
+          <option value="month">This month</option>
+          <option value="6">Last 6 months</option>
+          <option value="12">Last 12 months</option>
+          <option value="fiscal">Fiscal year</option>
+          <option value="all">All time</option>
+        </select>
+        <input
+          className="chart-filter-search"
+          aria-label="Search customers"
+          list="dashboard-customers"
+          placeholder="All customers"
+          value={customerSearch}
+          onChange={(event) => {
+            const value = event.target.value;
+            setCustomerSearch(value);
+            const match = (customers || []).find(
+              (customer) => customer.name === value,
+            );
+            setCustomerId(match?.id || "all");
+          }}
+        />
+        <datalist id="dashboard-customers">
+          {(customers || []).map((customer) => (
+            <option key={customer.id} value={customer.name} />
+          ))}
+        </datalist>
+        <select
+          aria-label="Filter by order status"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+        >
+          <option value="all">All statuses</option>
+          <option value="Paid">Paid</option>
+          <option value="Pending">Pending</option>
+          <option value="Overdue">Overdue</option>
+        </select>
+        <input
+          className="chart-filter-search"
+          aria-label="Search products"
+          list="dashboard-products"
+          placeholder="All products"
+          value={productSearch}
+          onChange={(event) => {
+            const value = event.target.value;
+            setProductSearch(value);
+            const match = (products || []).find(
+              (product) => product.name === value,
+            );
+            setProductId(match?.id || "all");
+          }}
+        />
+        <datalist id="dashboard-products">
+          {(products || []).map((product) => (
+            <option key={product.id} value={product.name} />
+          ))}
+        </datalist>
+      </div>
       <section className="metrics four">
         <Metric
           label="Revenue"
@@ -147,11 +313,8 @@ export function DashboardPage() {
           <div className="card-head">
             <div>
               <h2>Financial performance</h2>
-              <p>Revenue and gross profit since {reportingStart}</p>
+              <p>Revenue and gross profit for the selected period</p>
             </div>
-            <select>
-              <option>Last 12 months</option>
-            </select>
           </div>
           <div className="chart-legend">
             <span>
@@ -183,7 +346,10 @@ export function DashboardPage() {
               <YAxis
                 axisLine={false}
                 tickLine={false}
-                tickFormatter={(value) => money(Number(value))}
+                width={68}
+                domain={chartDomain}
+                tickCount={5}
+                tickFormatter={(value) => compactMoney(Number(value))}
               />
               <Tooltip formatter={(value) => [money(Number(value))]} />
               <Area
@@ -221,16 +387,29 @@ export function DashboardPage() {
   );
 }
 
+function compactMoney(value: number) {
+  const absolute = Math.abs(value);
+  if (absolute >= 1_000_000) return `$${(value / 1_000_000).toFixed(1)}m`;
+  if (absolute >= 1_000) return `$${(value / 1_000).toFixed(1)}k`;
+  return money(value, 0);
+}
+
 function localDateTimeValue(date: Date) {
   const offset = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
 export function CalendarPage() {
-  return <div className="page calendar-page">
-    <PageHeader eyebrow="Schedule" title="Calendar" description="Manage your meetings, deadlines, and reminders." />
-    <DashboardCalendar />
-  </div>;
+  return (
+    <div className="page calendar-page">
+      <PageHeader
+        eyebrow="Schedule"
+        title="Calendar"
+        description="Manage your meetings, deadlines, and reminders."
+      />
+      <DashboardCalendar />
+    </div>
+  );
 }
 
 function DashboardCalendar() {
@@ -239,8 +418,12 @@ function DashboardCalendar() {
   const deleteEvent = useDeleteCalendarEvent();
   const updateEvent = useUpdateCalendarEvent();
   const today = useMemo(() => new Date(), []);
-  const [month, setMonth] = useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
-  const [selected, setSelected] = useState(() => new Date(today.getFullYear(), today.getMonth(), today.getDate()));
+  const [month, setMonth] = useState(
+    () => new Date(today.getFullYear(), today.getMonth(), 1),
+  );
+  const [selected, setSelected] = useState(
+    () => new Date(today.getFullYear(), today.getMonth(), today.getDate()),
+  );
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -248,11 +431,16 @@ function DashboardCalendar() {
   const [startsAt, setStartsAt] = useState(() => localDateTimeValue(today));
   const [notes, setNotes] = useState("");
   const [notifyBefore, setNotifyBefore] = useState("15");
-  const monthKey = (value: Date) => `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}`;
-  const selectedEvents = events.filter((event) => monthKey(new Date(event.startsAt)) === monthKey(selected));
+  const monthKey = (value: Date) =>
+    `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}`;
+  const selectedEvents = events.filter(
+    (event) => monthKey(new Date(event.startsAt)) === monthKey(selected),
+  );
   const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const cells = Array.from({ length: firstDay + days }, (_, index) => index < firstDay ? null : index - firstDay + 1);
+  const cells = Array.from({ length: firstDay + days }, (_, index) =>
+    index < firstDay ? null : index - firstDay + 1,
+  );
   const openAdd = (day = selected) => {
     setSelected(day);
     const initial = new Date(day);
@@ -267,68 +455,293 @@ function DashboardCalendar() {
   };
   const openEdit = (event: (typeof events)[number]) => {
     const eventDate = new Date(event.startsAt);
-    setSelected(new Date(eventDate.getFullYear(), eventDate.getMonth(), eventDate.getDate()));
+    setSelected(
+      new Date(
+        eventDate.getFullYear(),
+        eventDate.getMonth(),
+        eventDate.getDate(),
+      ),
+    );
     setMonth(new Date(eventDate.getFullYear(), eventDate.getMonth(), 1));
     setTitle(event.title);
     setKind(event.kind);
     setStartsAt(localDateTimeValue(eventDate));
     setNotes(event.notes);
-    setNotifyBefore(event.notifyMinutesBefore === null ? "none" : String(event.notifyMinutesBefore));
+    setNotifyBefore(
+      event.notifyMinutesBefore === null
+        ? "none"
+        : String(event.notifyMinutesBefore),
+    );
     setEditingId(event.id);
     setAdding(true);
   };
-  return <>
-    <Card className="alerts-card calendar-card">
-      <div className="card-head calendar-heading">
-        <div><h2>Calendar</h2><p>Meetings and deadlines</p></div>
-        <Button className="small" onClick={() => openAdd()}><Plus /> Add</Button>
-      </div>
-      <div className="calendar-nav">
-        <Button className="icon-button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}><ChevronLeft /></Button>
-        <div className="calendar-period">
-          <select aria-label="Calendar month" value={month.getMonth()} onChange={(event) => setMonth(new Date(month.getFullYear(), Number(event.target.value), 1))}>
-            {Array.from({ length: 12 }, (_, index) => <option key={index} value={index}>{new Date(2000, index, 1).toLocaleDateString("en-CA", { month: "long" })}</option>)}
-          </select>
-          <input aria-label="Calendar year" type="number" min="1" max="9999" value={month.getFullYear()} onChange={(event) => { const year = Number(event.target.value); if (year >= 1 && year <= 9999) { const next = new Date(month); next.setFullYear(year); setMonth(next); } }} />
-        </div>
-        <Button className="icon-button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}><ChevronRight /></Button>
-      </div>
-      <div className="calendar-grid calendar-weekdays">{["S", "M", "T", "W", "T", "F", "S"].map((label, i) => <span key={`${label}-${i}`}>{label}</span>)}</div>
-      <div className="calendar-grid">
-        {cells.map((day, index) => {
-          if (!day) return <span key={`blank-${index}`} />;
-          const value = new Date(month.getFullYear(), month.getMonth(), day);
-          const hasEvent = events.some((event) => monthKey(new Date(event.startsAt)) === monthKey(value));
-          const isToday = monthKey(value) === monthKey(today);
-          const isSelected = monthKey(value) === monthKey(selected);
-          return <button key={day} className={`${isToday ? "today" : ""} ${isSelected ? "selected" : ""}`} onClick={() => setSelected(value)} onDoubleClick={() => openAdd(value)}>{day}{hasEvent && <i />}</button>;
-        })}
-      </div>
-      <div className="calendar-agenda">
-        <b>{selected.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" })}</b>
-        {selectedEvents.length ? selectedEvents.map((event) => <div className={`calendar-event ${event.kind}`} key={event.id}>
-          <div><strong>{event.title}</strong><small>{new Date(event.startsAt).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" })} · {event.kind}</small></div>
-          <span className="calendar-event-actions"><Button className="calendar-action edit" onClick={() => openEdit(event)}>Edit</Button><Button className="calendar-action delete" onClick={() => deleteEvent.mutate(event.id)}>Delete</Button></span>
-        </div>) : <p>No events scheduled.</p>}
-      </div>
-    </Card>
-    {adding && <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAdding(false); }}>
-      <section className="modal-card calendar-modal" role="dialog" aria-modal="true" aria-labelledby="calendar-event-title">
-        <div className="modal-head"><div><h2 id="calendar-event-title">{editingId ? "Edit event" : "Add to calendar"}</h2><p>{editingId ? "Update the event details or its reminder." : "Schedule a meeting or deadline and choose when to be reminded."}</p></div><Button className="icon-button" aria-label="Close" onClick={() => setAdding(false)}><X /></Button></div>
-        <form onSubmit={async (event) => { event.preventDefault(); const values = { title: title.trim(), kind, startsAt: new Date(startsAt).toISOString(), notes: notes.trim(), notifyMinutesBefore: notifyBefore === "none" ? null : Number(notifyBefore) }; if (editingId) await updateEvent.mutateAsync({ id: editingId, ...values }); else await addEvent.mutateAsync(values); setTitle(""); setNotes(""); setEditingId(null); setAdding(false); }}>
-          <div className="form-grid">
-            <label className="calendar-title-field">Title<input required value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Quarterly planning" /></label>
-            <label>Type<select value={kind} onChange={(e) => setKind(e.target.value as "meeting" | "deadline")}><option value="meeting">Meeting</option><option value="deadline">Deadline</option></select></label>
-            <label>Date and time<input required type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} /></label>
-            <label>Notify me<select value={notifyBefore} onChange={(e) => setNotifyBefore(e.target.value)}><option value="none">No notification</option><option value="0">At event time</option><option value="15">15 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label>
-            <label className="calendar-title-field">Notes<textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Optional details" /></label>
+  return (
+    <>
+      <Card className="alerts-card calendar-card">
+        <div className="card-head calendar-heading">
+          <div>
+            <h2>Calendar</h2>
+            <p>Meetings and deadlines</p>
           </div>
-          {(addEvent.isError || updateEvent.isError) && <div className="form-error">Could not save this event. Please try again.</div>}
-          <div className="form-actions"><Button type="button" className="outline" onClick={() => setAdding(false)}>Cancel</Button><Button type="submit" disabled={addEvent.isPending || updateEvent.isPending}>{editingId ? "Save changes" : "Save event"}</Button></div>
-        </form>
-      </section>
-    </div>}
-  </>;
+          <Button className="small" onClick={() => openAdd()}>
+            <Plus /> Add
+          </Button>
+        </div>
+        <div className="calendar-nav">
+          <Button
+            className="icon-button"
+            aria-label="Previous month"
+            onClick={() =>
+              setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
+            }
+          >
+            <ChevronLeft />
+          </Button>
+          <div className="calendar-period">
+            <select
+              aria-label="Calendar month"
+              value={month.getMonth()}
+              onChange={(event) =>
+                setMonth(
+                  new Date(month.getFullYear(), Number(event.target.value), 1),
+                )
+              }
+            >
+              {Array.from({ length: 12 }, (_, index) => (
+                <option key={index} value={index}>
+                  {new Date(2000, index, 1).toLocaleDateString("en-CA", {
+                    month: "long",
+                  })}
+                </option>
+              ))}
+            </select>
+            <input
+              aria-label="Calendar year"
+              type="number"
+              min="1"
+              max="9999"
+              value={month.getFullYear()}
+              onChange={(event) => {
+                const year = Number(event.target.value);
+                if (year >= 1 && year <= 9999) {
+                  const next = new Date(month);
+                  next.setFullYear(year);
+                  setMonth(next);
+                }
+              }}
+            />
+          </div>
+          <Button
+            className="icon-button"
+            aria-label="Next month"
+            onClick={() =>
+              setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
+            }
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+        <div className="calendar-grid calendar-weekdays">
+          {["S", "M", "T", "W", "T", "F", "S"].map((label, i) => (
+            <span key={`${label}-${i}`}>{label}</span>
+          ))}
+        </div>
+        <div className="calendar-grid">
+          {cells.map((day, index) => {
+            if (!day) return <span key={`blank-${index}`} />;
+            const value = new Date(month.getFullYear(), month.getMonth(), day);
+            const hasEvent = events.some(
+              (event) => monthKey(new Date(event.startsAt)) === monthKey(value),
+            );
+            const isToday = monthKey(value) === monthKey(today);
+            const isSelected = monthKey(value) === monthKey(selected);
+            return (
+              <button
+                key={day}
+                className={`${isToday ? "today" : ""} ${isSelected ? "selected" : ""}`}
+                onClick={() => setSelected(value)}
+                onDoubleClick={() => openAdd(value)}
+              >
+                {day}
+                {hasEvent && <i />}
+              </button>
+            );
+          })}
+        </div>
+        <div className="calendar-agenda">
+          <b>
+            {selected.toLocaleDateString("en-CA", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+            })}
+          </b>
+          {selectedEvents.length ? (
+            selectedEvents.map((event) => (
+              <div className={`calendar-event ${event.kind}`} key={event.id}>
+                <div>
+                  <strong>{event.title}</strong>
+                  <small>
+                    {new Date(event.startsAt).toLocaleTimeString("en-CA", {
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}{" "}
+                    · {event.kind}
+                  </small>
+                </div>
+                <span className="calendar-event-actions">
+                  <Button
+                    className="calendar-action edit"
+                    onClick={() => openEdit(event)}
+                  >
+                    Edit
+                  </Button>
+                  <Button
+                    className="calendar-action delete"
+                    onClick={() => deleteEvent.mutate(event.id)}
+                  >
+                    Delete
+                  </Button>
+                </span>
+              </div>
+            ))
+          ) : (
+            <p>No events scheduled.</p>
+          )}
+        </div>
+      </Card>
+      {adding && (
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setAdding(false);
+          }}
+        >
+          <section
+            className="modal-card calendar-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="calendar-event-title"
+          >
+            <div className="modal-head">
+              <div>
+                <h2 id="calendar-event-title">
+                  {editingId ? "Edit event" : "Add to calendar"}
+                </h2>
+                <p>
+                  {editingId
+                    ? "Update the event details or its reminder."
+                    : "Schedule a meeting or deadline and choose when to be reminded."}
+                </p>
+              </div>
+              <Button
+                className="icon-button"
+                aria-label="Close"
+                onClick={() => setAdding(false)}
+              >
+                <X />
+              </Button>
+            </div>
+            <form
+              onSubmit={async (event) => {
+                event.preventDefault();
+                const values = {
+                  title: title.trim(),
+                  kind,
+                  startsAt: new Date(startsAt).toISOString(),
+                  notes: notes.trim(),
+                  notifyMinutesBefore:
+                    notifyBefore === "none" ? null : Number(notifyBefore),
+                };
+                if (editingId)
+                  await updateEvent.mutateAsync({ id: editingId, ...values });
+                else await addEvent.mutateAsync(values);
+                setTitle("");
+                setNotes("");
+                setEditingId(null);
+                setAdding(false);
+              }}
+            >
+              <div className="form-grid">
+                <label className="calendar-title-field">
+                  Title
+                  <input
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Quarterly planning"
+                  />
+                </label>
+                <label>
+                  Type
+                  <select
+                    value={kind}
+                    onChange={(e) =>
+                      setKind(e.target.value as "meeting" | "deadline")
+                    }
+                  >
+                    <option value="meeting">Meeting</option>
+                    <option value="deadline">Deadline</option>
+                  </select>
+                </label>
+                <label>
+                  Date and time
+                  <input
+                    required
+                    type="datetime-local"
+                    value={startsAt}
+                    onChange={(e) => setStartsAt(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Notify me
+                  <select
+                    value={notifyBefore}
+                    onChange={(e) => setNotifyBefore(e.target.value)}
+                  >
+                    <option value="none">No notification</option>
+                    <option value="0">At event time</option>
+                    <option value="15">15 minutes before</option>
+                    <option value="60">1 hour before</option>
+                    <option value="1440">1 day before</option>
+                  </select>
+                </label>
+                <label className="calendar-title-field">
+                  Notes
+                  <textarea
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Optional details"
+                  />
+                </label>
+              </div>
+              {(addEvent.isError || updateEvent.isError) && (
+                <div className="form-error">
+                  Could not save this event. Please try again.
+                </div>
+              )}
+              <div className="form-actions">
+                <Button
+                  type="button"
+                  className="outline"
+                  onClick={() => setAdding(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={addEvent.isPending || updateEvent.isPending}
+                >
+                  {editingId ? "Save changes" : "Save event"}
+                </Button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+    </>
+  );
 }
 
 function OrdersTable({
@@ -462,7 +875,10 @@ export function CustomersPage() {
             totals = co.reduce(
               (a, o) => {
                 const t = orderTotals(o);
-                return { r: addMoney(a.r, t.revenue), p: addMoney(a.p, t.profit) };
+                return {
+                  r: addMoney(a.r, t.revenue),
+                  p: addMoney(a.p, t.profit),
+                };
               },
               { r: 0, p: 0 },
             );
@@ -733,7 +1149,9 @@ function PurchasedProducts({
   showFinancials: boolean;
 }) {
   const [expanded, setExpanded] = useState<string[]>([]);
+  const [query, setQuery] = useState("");
   const { data: products = [] } = useProducts();
+  const normalizedQuery = query.trim().toLowerCase();
   const rows = products
     .map((p) => {
       const purchases = orders.flatMap((order) =>
@@ -742,16 +1160,31 @@ function PurchasedProducts({
           .map((item) => ({ order, item })),
       );
       const qty = purchases.reduce((sum, x) => sum + x.item.quantity, 0);
-      const paid = addMoney(...purchases.map((x) => multiplyMoney(x.item.unitPrice, x.item.quantity)));
-      const cost = addMoney(...purchases.flatMap((x) =>
-        x.item.fifo.map((layer) => multiplyMoney(layer.unitCost, layer.quantity)),
-      ));
+      const paid = addMoney(
+        ...purchases.map((x) =>
+          multiplyMoney(x.item.unitPrice, x.item.quantity),
+        ),
+      );
+      const cost = addMoney(
+        ...purchases.flatMap((x) =>
+          x.item.fifo.map((layer) =>
+            multiplyMoney(layer.unitCost, layer.quantity),
+          ),
+        ),
+      );
       return { p, purchases, qty, paid, cost };
     })
-    .filter((x) => x.qty)
+    .filter(
+      (x) =>
+        x.qty &&
+        (!normalizedQuery ||
+          [x.p.name, x.p.sku, x.p.description].some((value) =>
+            value?.toLowerCase().includes(normalizedQuery),
+          )),
+    )
     .sort((a, b) => b.qty - a.qty);
   return (
-    <Card className="table-card">
+    <Card className="table-card purchased-products-card">
       <div className="card-head purchased-products-head">
         <div>
           <h2>Products purchased</h2>
@@ -761,6 +1194,15 @@ function PurchasedProducts({
               : "Click a product to see every purchase and the price paid."}
           </p>
         </div>
+        <label className="purchased-products-search">
+          <Search />
+          <input
+            aria-label="Search purchased products"
+            placeholder="Search products"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </label>
       </div>
       <div className="table-scroll">
         <table>
@@ -819,7 +1261,11 @@ function PurchasedProducts({
                                 new Date(a.order.date).getTime(),
                             )
                             .map(({ order, item }) => {
-                              const lineCost = addMoney(...item.fifo.map((layer) => multiplyMoney(layer.unitCost, layer.quantity)));
+                              const lineCost = addMoney(
+                                ...item.fifo.map((layer) =>
+                                  multiplyMoney(layer.unitCost, layer.quantity),
+                                ),
+                              );
                               return (
                                 <section
                                   className="purchase-event"
@@ -853,7 +1299,10 @@ function PurchasedProducts({
                                         <dt>Total paid</dt>
                                         <dd>
                                           {money(
-                                            multiplyMoney(item.unitPrice, item.quantity),
+                                            multiplyMoney(
+                                              item.unitPrice,
+                                              item.quantity,
+                                            ),
                                             2,
                                           )}
                                         </dd>
@@ -892,7 +1341,10 @@ function PurchasedProducts({
                                             </span>
                                             <b>
                                               {money(
-                                                multiplyMoney(layer.unitCost, layer.quantity),
+                                                multiplyMoney(
+                                                  layer.unitCost,
+                                                  layer.quantity,
+                                                ),
                                                 2,
                                               )}
                                             </b>
@@ -923,18 +1375,91 @@ function PurchasedProducts({
 }
 
 export function OrdersPage() {
+  const { can } = useAuth();
   const { data: orders, isLoading } = useOrders(),
     { data: customers = [] } = useCustomers(),
-    [q, setQ] = useState("");
+    { data: products = [] } = useProducts(),
+    [q, setQ] = useState(""),
+    [status, setStatus] = useState("all"),
+    [customerQuery, setCustomerQuery] = useState(""),
+    [productQuery, setProductQuery] = useState(""),
+    [fromDate, setFromDate] = useState(""),
+    [toDate, setToDate] = useState("");
   if (isLoading) return <Spinner />;
-  const filtered = (orders || []).filter(
-    (o) =>
-      o.number.toLowerCase().includes(q.toLowerCase()) ||
-      customers
-        .find((c) => c.id === o.customerId)
-        ?.name.toLowerCase()
-        .includes(q.toLowerCase()),
+  const normalizedQuery = q.trim().toLowerCase();
+  const normalizedCustomerQuery = customerQuery.trim().toLowerCase();
+  const normalizedProductQuery = productQuery.trim().toLowerCase();
+  const filtered = (orders || []).filter((o) => {
+    const customer = customers.find((c) => c.id === o.customerId);
+    const orderDate = o.date.slice(0, 10);
+    return (
+      (!normalizedQuery ||
+        o.number.toLowerCase().includes(normalizedQuery) ||
+        customer?.name.toLowerCase().includes(normalizedQuery)) &&
+      (status === "all" || o.status === status) &&
+      (!normalizedCustomerQuery ||
+        customer?.name.toLowerCase().includes(normalizedCustomerQuery)) &&
+      (!normalizedProductQuery ||
+        o.items.some((item) => {
+          const product = products.find(
+            (candidate) => candidate.id === item.productId,
+          );
+          return product?.name.toLowerCase().includes(normalizedProductQuery);
+        })) &&
+      (!fromDate || orderDate >= fromDate) &&
+      (!toDate || orderDate <= toDate)
+    );
+  });
+  const hasFilters = Boolean(
+    q ||
+    status !== "all" ||
+    customerQuery ||
+    productQuery ||
+    fromDate ||
+    toDate,
   );
+  const exportOrders = () => {
+    const financials = can("view_financials");
+    const headers = ["Order", "Customer", "Date", "Status", "Revenue"];
+    if (financials) headers.push("Profit", "Margin");
+    const rows = filtered.map((order) => {
+      const customer = customers.find(
+        (candidate) => candidate.id === order.customerId,
+      );
+      const totals = orderTotals(order);
+      const row = [
+        order.number,
+        customer?.name || "",
+        order.date.slice(0, 10),
+        order.status,
+        totals.revenue.toFixed(2),
+      ];
+      if (financials)
+        row.push(totals.profit.toFixed(2), `${totals.margin.toFixed(2)}%`);
+      return row;
+    });
+    const csv = [headers, ...rows]
+      .map((row) =>
+        row.map((value) => `"${value.replace(/"/g, '""')}"`).join(","),
+      )
+      .join("\n");
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+  const clearFilters = () => {
+    setQ("");
+    setStatus("all");
+    setCustomerQuery("");
+    setProductQuery("");
+    setFromDate("");
+    setToDate("");
+  };
   return (
     <div className="page">
       <PageHeader
@@ -953,12 +1478,71 @@ export function OrdersPage() {
               onChange={(e) => setQ(e.target.value)}
             />
           </label>
-          <Button className="outline">
-            <Filter /> Filter
-          </Button>
-          <Button className="outline">
+          <select
+            aria-label="Filter by order status"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="all">All statuses</option>
+            <option value="Paid">Paid</option>
+            <option value="Pending">Pending</option>
+            <option value="Overdue">Overdue</option>
+          </select>
+          <input
+            className="table-filter-search"
+            aria-label="Search customers"
+            list="orders-customers"
+            placeholder="All customers"
+            value={customerQuery}
+            onChange={(e) => setCustomerQuery(e.target.value)}
+          />
+          <datalist id="orders-customers">
+            {customers.map((customer) => (
+              <option key={customer.id} value={customer.name} />
+            ))}
+          </datalist>
+          <input
+            className="table-filter-search"
+            aria-label="Search products"
+            list="orders-products"
+            placeholder="All products"
+            value={productQuery}
+            onChange={(e) => setProductQuery(e.target.value)}
+          />
+          <datalist id="orders-products">
+            {products.map((product) => (
+              <option key={product.id} value={product.name} />
+            ))}
+          </datalist>
+          <label className="date-filter">
+            From{" "}
+            <input
+              aria-label="Orders from date"
+              type="date"
+              value={fromDate}
+              onChange={(e) => setFromDate(e.target.value)}
+            />
+          </label>
+          <label className="date-filter">
+            To{" "}
+            <input
+              aria-label="Orders to date"
+              type="date"
+              value={toDate}
+              onChange={(e) => setToDate(e.target.value)}
+            />
+          </label>
+          {hasFilters && (
+            <Button className="text-button" onClick={clearFilters}>
+              Clear
+            </Button>
+          )}
+          <Button className="outline" onClick={exportOrders}>
             <Download /> Export
           </Button>
+        </div>
+        <div className="table-filter-summary">
+          Showing {filtered.length} of {(orders || []).length} orders
         </div>
         <OrdersTable orders={filtered} customers={customers} />
       </Card>
@@ -1136,7 +1720,12 @@ export function OrderDetailPage() {
                                   <span>
                                     {l.quantity} units × {money(l.unitCost, 2)}
                                   </span>
-                                  <b>{money(multiplyMoney(l.unitCost, l.quantity), 2)}</b>
+                                  <b>
+                                    {money(
+                                      multiplyMoney(l.unitCost, l.quantity),
+                                      2,
+                                    )}
+                                  </b>
                                 </div>
                               ))}
                               <div className="fifo-total">

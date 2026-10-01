@@ -69,6 +69,27 @@ export const useOrders = () => {
 export const useProducts = () => useQuery({ queryKey: ['products'], queryFn: fetchProducts, staleTime: 60_000 })
 export const useInventory = () => useQuery({ queryKey: ['inventory'], queryFn: fetchInventory, staleTime: 60_000 })
 
+export function useFiscalYearStart() {
+  const { user } = useAuth()
+  const client = useQueryClient()
+  const query = useQuery({
+    queryKey: ['fiscal-year-start', user?.id], enabled: Boolean(user), staleTime: 60_000,
+    queryFn: async () => {
+      const { data, error } = await db().from('profiles').select('fiscal_year_start').eq('id', user!.id).single()
+      if (error) throw error
+      return data.fiscal_year_start
+    },
+  })
+  const mutation = useMutation({
+    mutationFn: async (value: string) => {
+      const { error } = await db().rpc('set_fiscal_year_start', { p_start: value })
+      if (error) throw error
+    },
+    onSuccess: (_data, value) => client.setQueryData(['fiscal-year-start', user?.id], value),
+  })
+  return { ...query, save: mutation.mutateAsync, isSaving: mutation.isPending, saveError: mutation.error }
+}
+
 export const useCalendarEvents = () => {
   const { user } = useAuth()
   return useQuery({
