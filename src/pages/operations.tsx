@@ -209,6 +209,7 @@ export function InventoryPage() {
                 {role !== "sales" && <th className="num">FIFO cost</th>}
                 {financials && <th className="num">Inventory value</th>}
                 {financials && <th aria-label="Price history" />}
+                {can("manage_inventory") && <th aria-label="Inventory actions" />}
               </tr>
             </thead>
             <tbody>
@@ -236,6 +237,15 @@ export function InventoryPage() {
                     <Button className="outline compact" onClick={() => setHistoryProduct(p)}>
                       <History /> Price history
                     </Button>
+                  </td>}
+                  {can("manage_inventory") && <td className="num">
+                    <Link
+                      className="button outline compact"
+                      to="/inventory/new"
+                      search={{ productId: p.id }}
+                    >
+                      <PackagePlus /> Add inventory
+                    </Link>
                   </td>}
                 </tr>
               ))}
@@ -349,19 +359,21 @@ function EditPurchaseDialog({ lot, products, onClose }: { lot: InventoryLot; pro
 export function AddPurchasePage() {
   const { data: products = [] } = useProducts();
   const addLot = useAddInventoryLot();
+  const presetProductId = new URLSearchParams(window.location.search).get("productId") || "";
   const [created, setCreated] = useState<PurchaseForm | null>(null);
-  const [productSearch, setProductSearch] = useState("");
+  const [productSearch, setProductSearch] = useState<string | null>(null);
   const [showProductSuggestions, setShowProductSuggestions] = useState(false);
   const { register, handleSubmit, control, setValue, formState: { errors } } = useForm<PurchaseForm>({
     resolver: zodResolver(purchaseSchema),
-    defaultValues: { supplier: "", productId: "", quantity: 1, cost: 0, purchaseDate: new Date().toISOString().slice(0, 10) },
+    defaultValues: { supplier: "", productId: presetProductId, quantity: 1, cost: 0, purchaseDate: new Date().toISOString().slice(0, 10) },
   });
   const values = useWatch({ control });
   const product = products.find((item) => item.id === values.productId);
-  const productSuggestions = productSearch.trim()
+  const productSearchValue = productSearch ?? (presetProductId && product ? `${product.name} · ${product.sku}` : "");
+  const productSuggestions = productSearchValue.trim()
     ? products.filter((item) =>
         [item.name, item.sku, item.description].some((value) =>
-          value.toLowerCase().includes(productSearch.trim().toLowerCase()),
+          value.toLowerCase().includes(productSearchValue.trim().toLowerCase()),
         ),
       ).slice(0, 12)
     : [];
@@ -383,9 +395,9 @@ export function AddPurchasePage() {
                 type="search"
                 role="combobox"
                 aria-autocomplete="list"
-                aria-expanded={showProductSuggestions && Boolean(productSearch.trim())}
+                aria-expanded={showProductSuggestions && Boolean(productSearchValue.trim())}
                 aria-controls="inventory-product-suggestions"
-                value={productSearch}
+                value={productSearchValue}
                 placeholder="Search by product name or SKU"
                 autoComplete="off"
                 onFocus={() => setShowProductSuggestions(true)}
@@ -396,7 +408,7 @@ export function AddPurchasePage() {
                 }}
               />
             </div>
-            {showProductSuggestions && productSearch.trim() && (
+            {showProductSuggestions && productSearchValue.trim() && (
               <div className="product-search-results" id="inventory-product-suggestions" role="listbox">
                 {productSuggestions.map((item) => (
                   <button

@@ -76,9 +76,13 @@ export function DashboardPage() {
   if (isLoading) return <Spinner />;
   if (isError || !orders) return <ErrorState />;
   const reportingStart = fiscalYearStart || "2026-08-17";
+  const respectsFiscalYear = range === "fiscal";
   const end = new Date();
   const earliestOrder = orders
-    .filter((order) => isTodayOrLater(order.date, reportingStart))
+    .filter(
+      (order) =>
+        !respectsFiscalYear || isTodayOrLater(order.date, reportingStart),
+    )
     .reduce(
       (earliest, order) => Math.min(earliest, new Date(order.date).getTime()),
       end.getTime(),
@@ -88,6 +92,8 @@ export function DashboardPage() {
       ? new Date(`${reportingStart}T00:00:00`)
       : range === "month"
         ? new Date(end.getFullYear(), end.getMonth(), 1)
+        : range === "last-month"
+          ? new Date(end.getFullYear(), end.getMonth() - 1, 1)
         : range === "all"
           ? new Date(
               new Date(earliestOrder).getFullYear(),
@@ -96,7 +102,7 @@ export function DashboardPage() {
             )
           : new Date(end.getFullYear(), end.getMonth() - Number(range) + 1, 1);
   const months =
-    range === "month"
+    range === "month" || range === "last-month"
       ? 1
       : range === "all"
         ? (end.getFullYear() - rangeStart.getFullYear()) * 12 +
@@ -109,7 +115,7 @@ export function DashboardPage() {
   const reportingOrders = orders.filter((order) => {
     const orderDate = new Date(order.date);
     return (
-      isTodayOrLater(order.date, reportingStart) &&
+      (!respectsFiscalYear || isTodayOrLater(order.date, reportingStart)) &&
       orderDate >= rangeStart &&
       (customerId === "all" || order.customerId === customerId) &&
       (status === "all" || order.status === status) &&
@@ -129,8 +135,16 @@ export function DashboardPage() {
     { revenue: 0, cost: 0, profit: 0 },
   );
   const chartData =
-    range === "month"
-      ? Array.from({ length: end.getDate() }, (_, index) => {
+    range === "month" || range === "last-month"
+      ? Array.from(
+          {
+            length: new Date(
+              rangeStart.getFullYear(),
+              rangeStart.getMonth() + 1,
+              0,
+            ).getDate(),
+          },
+          (_, index) => {
           const day = new Date(
             rangeStart.getFullYear(),
             rangeStart.getMonth(),
@@ -162,7 +176,8 @@ export function DashboardPage() {
             revenue: dayTotals.revenue,
             profit: dayTotals.profit,
           };
-        })
+          },
+        )
       : Array.from({ length: months }, (_, index) => {
           const month = new Date(
             rangeStart.getFullYear(),
@@ -210,6 +225,7 @@ export function DashboardPage() {
     chartMin < 0 ? Math.floor(chartMin * 1.1) : 0,
     chartMax > 0 ? Math.ceil(chartMax * 1.1) : 1,
   ];
+  const metricFooter = range === "all" ? "All time" : `Since ${reportingStart}`;
   return (
     <div className="page">
       <PageHeader
@@ -230,6 +246,7 @@ export function DashboardPage() {
         >
           <option value="3">Last 3 months</option>
           <option value="month">This month</option>
+          <option value="last-month">Last month</option>
           <option value="6">Last 6 months</option>
           <option value="12">Last 12 months</option>
           <option value="fiscal">Fiscal year</option>
@@ -290,18 +307,18 @@ export function DashboardPage() {
         <Metric
           label="Revenue"
           value={money(totals.revenue)}
-          footer={`Since ${reportingStart}`}
+          footer={metricFooter}
         />
         <Metric
           label="Cost of goods sold"
           value={money(totals.cost)}
-          footer={`Since ${reportingStart}`}
+          footer={metricFooter}
         />
         <Metric
           label="Gross profit"
           value={money(totals.profit)}
           intent="positive"
-          footer={`Since ${reportingStart}`}
+          footer={metricFooter}
         />
         <Metric
           label="Profit margin"

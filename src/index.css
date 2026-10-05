@@ -631,6 +631,49 @@ main {
   font-size: calc(10.5px * 1.18);
   color: var(--muted);
 }
+.builder-metrics .metric-value .margin { font-size: inherit; }
+.order-builder-grid { display: flex; flex-direction: column; gap: 16px; align-items: stretch; }
+.builder-lines-card, .builder-products-card { width: 100%; padding: 20px; }
+.builder-products-card { order: -1; }
+.builder-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.builder-card-head h2 { margin: 0 0 4px; font-size: 17px; }
+.builder-card-head p { margin: 0; color: var(--muted); font-size: 13px; }
+.builder-empty { min-height: 285px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1px dashed var(--border); border-radius: 10px; color: var(--muted); text-align: center; }
+.builder-empty svg { width: 28px; height: 28px; margin-bottom: 5px; color: var(--primary); }
+.builder-empty b { color: var(--text); font-size: 14px; }
+.builder-empty span { max-width: 250px; font-size: 12px; line-height: 1.5; }
+.builder-table-wrap { overflow-x: auto; }
+.builder-table { width: 100%; border-collapse: collapse; min-width: 720px; }
+.builder-table th { padding: 0 10px 11px; color: var(--muted); font-size: 10px; font-weight: 700; text-align: left; text-transform: uppercase; letter-spacing: .06em; white-space: nowrap; }
+.builder-table td { padding: 13px 10px; border-top: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+.builder-table th:first-child, .builder-table td:first-child { padding-left: 0; }
+.builder-table th:last-child, .builder-table td:last-child { padding-right: 0; }
+.builder-product { display: flex; flex-direction: column; gap: 3px; min-width: 160px; }
+.builder-product b { font-size: 13px; }
+.builder-product small, .builder-product-option small { color: var(--muted); font-size: 11px; }
+.builder-muted { color: var(--muted); white-space: nowrap; }
+.money-input { display: flex; align-items: center; width: 126px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); overflow: hidden; }
+.money-input span { padding-left: 8px; color: var(--muted); font-size: 12px; }
+.money-input input, .quantity-input { width: 100%; min-width: 0; padding: 7px; border: 0; background: transparent; outline: 0; font-size: 12px; }
+.money-input:focus-within, .quantity-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft); }
+.quantity-input { width: 78px; border: 1px solid var(--border); border-radius: 6px; }
+.builder-total { font-weight: 700; white-space: nowrap; }
+.builder-remove { display: grid; place-items: center; width: 29px; height: 29px; padding: 0; border: 0; border-radius: 6px; color: var(--muted); background: transparent; }
+.builder-remove:hover { color: var(--red); background: var(--red-soft); }
+.builder-remove svg { width: 15px; }
+.builder-search { display: flex; align-items: center; gap: 8px; padding: 0 11px; border: 1px solid var(--border); border-radius: 7px; }
+.builder-search svg { width: 16px; color: var(--muted); }
+.builder-search input { width: 100%; height: 38px; border: 0; outline: 0; background: transparent; font-size: 13px; }
+.builder-product-list { display: flex; flex-direction: column; gap: 5px; margin-top: 13px; max-height: 430px; overflow-y: auto; }
+.builder-product-option { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 8px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.builder-product-option:hover { background: var(--surface2); }
+.builder-product-icon { display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto; border-radius: 7px; color: var(--primary); background: var(--primary-soft); }
+.builder-product-icon svg { width: 15px; }
+.builder-product-option-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.builder-product-option-copy b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.builder-product-option > svg { width: 15px; color: var(--muted); }
+.builder-no-results { padding: 28px 10px; color: var(--muted); font-size: 12px; text-align: center; }
+@media (max-width: 760px) { .builder-metrics { grid-template-columns: repeat(2, 1fr); } }
 .dash-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);

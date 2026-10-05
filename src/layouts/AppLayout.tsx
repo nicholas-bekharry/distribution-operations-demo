@@ -193,6 +193,7 @@ const nav = [
   ["Products", "/products", PackageSearch, ["admin", "sales"]],
   ["Profitability", "/profitability", BarChart3, ["admin"]],
   ["Quote Calculator", "/quote-calculator", Calculator, ["admin"]],
+  ["Order Builder", "/order-builder", ShoppingCart, ["admin"]],
   ["Settings", "/settings", Settings, ["admin", "sales"]],
 ] as const;
 
