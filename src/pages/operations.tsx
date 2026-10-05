@@ -30,7 +30,7 @@ import {
 } from "../components/ui";
 import { useAddInventoryLot, useDeleteInventoryLot, useFiscalYearStart, useInventory, useOrders, useProducts, useUpdateInventoryLot } from "../hooks/use-data";
 import type { InventoryLot, Product } from "../types";
-import { addMoney, date, isTodayOrLater, itemTotals, money, multiplyMoney, roundMoney } from "../utils/format";
+import { addMoney, date, itemTotals, money, multiplyMoney, roundMoney, torontoDate } from "../utils/format";
 import { useAuth } from "../auth";
 
 type CsvValue = string | number;
@@ -38,6 +38,20 @@ const INVENTORY_PAGE_SIZE = 20;
 const PROFITABILITY_PAGE_SIZE = 20;
 const PRODUCT_SALES_PAGE_SIZE = 5;
 const INVENTORY_PURCHASE_PAGE_SIZE = 5;
+
+type ProfitabilityDateRange = "reporting" | "90" | "ytd" | "all";
+
+const subtractDays = (value: string, days: number) => {
+  const result = new Date(`${value}T00:00:00`);
+  result.setDate(result.getDate() - days);
+  return result.toISOString().slice(0, 10);
+};
+
+const orderDateKey = (value: string) => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "" : torontoDate(parsed);
+};
 
 const numericValue = (value: string) => {
   const parsed = Number(value);
@@ -142,7 +156,7 @@ export function InventoryPage() {
           footer="Require attention"
         />
       </section>
-      <Card className="table-card">
+      <Card className="table-card profitability-table-card">
         <div className="table-toolbar">
           <label className="input-search">
             <Search />
@@ -197,7 +211,7 @@ export function InventoryPage() {
           {(description || supplier !== "All" || lotStatus !== "All") && <Button className="outline compact" onClick={() => { setDescription(""); setSupplier("All"); setLotStatus("All"); setInventoryPage(1); setPurchasePage(1); }}>Clear filters</Button>}
         </div>}
         <div className="table-scroll">
-          <table>
+          <table className="profitability-table">
             <thead>
               <tr>
                 <th>Product</th>
@@ -484,12 +498,29 @@ export function ProfitabilityPage() {
     { data: orders = [] } = useOrders(),
     [q, setQ] = useState(""),
     [sort, setSort] = useState("profit"),
+    [dateRange, setDateRange] = useState<ProfitabilityDateRange>("reporting"),
+    [profitFilter, setProfitFilter] = useState("all"),
+    [marginFilter, setMarginFilter] = useState("all"),
+    [showFilters, setShowFilters] = useState(false),
     [profitabilityPage, setProfitabilityPage] = useState(1);
   const { data: fiscalYearStart } = useFiscalYearStart();
   const reportingStart = fiscalYearStart || "2026-08-17";
+  const today = torontoDate();
+  const rangeStart = dateRange === "reporting"
+    ? reportingStart
+    : dateRange === "90"
+      ? subtractDays(today, 90)
+      : dateRange === "ytd"
+        ? `${today.slice(0, 4)}-01-01`
+        : null;
   const reportingOrders = useMemo(
-    () => orders.filter((order) => isTodayOrLater(order.date, reportingStart)),
-    [orders, reportingStart],
+    () => orders.filter((order) => {
+      const orderDate = orderDateKey(order.date);
+      const startsInRange = !rangeStart || orderDate >= rangeStart;
+      const endsToday = dateRange === "reporting" || dateRange === "all" || orderDate <= today;
+      return startsInRange && endsToday;
+    }),
+    [orders, rangeStart, dateRange, today],
   );
   const rows = useMemo(
     () =>
@@ -516,7 +547,19 @@ export function ProfitabilityPage() {
             margin: revenue ? ((revenue - cost) / revenue) * 100 : 0,
           };
         })
-        .filter((x) => x.p.name.toLowerCase().includes(q.toLowerCase()))
+        .filter((x) => {
+          const query = q.trim().toLowerCase();
+          const matchesSearch = !query || x.p.name.toLowerCase().includes(query) || x.p.sku.toLowerCase().includes(query);
+          const matchesProfit = profitFilter === "all"
+            || (profitFilter === "profitable" && x.profit > 0)
+            || (profitFilter === "loss" && x.profit < 0)
+            || (profitFilter === "no-sales" && x.units === 0);
+          const matchesMargin = marginFilter === "all"
+            || (marginFilter === "under30" && x.margin < 30)
+            || (marginFilter === "30to50" && x.margin >= 30 && x.margin < 50)
+            || (marginFilter === "50plus" && x.margin >= 50);
+          return matchesSearch && matchesProfit && matchesMargin;
+        })
         .sort((a, b) =>
           sort === "margin"
             ? b.margin - a.margin
@@ -524,7 +567,7 @@ export function ProfitabilityPage() {
               ? b.revenue - a.revenue
               : b.profit - a.profit,
         ),
-    [products, reportingOrders, q, sort],
+    [products, reportingOrders, q, sort, profitFilter, marginFilter],
   );
   if (isLoading) return <Spinner />;
   const profitabilityPageCount = Math.max(1, Math.ceil(rows.length / PROFITABILITY_PAGE_SIZE));
@@ -537,13 +580,38 @@ export function ProfitabilityPage() {
     (a, r) => ({ revenue: addMoney(a.revenue, r.revenue), cost: addMoney(a.cost, r.cost) }),
     { revenue: 0, cost: 0 },
   );
+  const hasFilters = Boolean(q.trim()) || dateRange !== "reporting" || profitFilter !== "all" || marginFilter !== "all";
+  const clearFilters = () => {
+    setQ("");
+    setDateRange("reporting");
+    setProfitFilter("all");
+    setMarginFilter("all");
+    setProfitabilityPage(1);
+  };
+  const exportProfitability = () => {
+    const periodLabel = rangeStart || "all-time";
+    downloadCsv(
+      `product-profitability-${periodLabel}.csv`,
+      ["Product", "Description", "SKU", "Units sold", "Revenue", "FIFO cost", "Profit", "Margin"],
+      rows.map((row) => [
+        row.p.name,
+        row.p.description,
+        row.p.sku,
+        row.units,
+        row.revenue.toFixed(2),
+        row.cost.toFixed(2),
+        row.profit.toFixed(2),
+        `${row.margin.toFixed(2)}%`,
+      ]),
+    );
+  };
   return (
     <div className="page">
       <PageHeader
         eyebrow="Analytics"
         title="Product profitability"
-        description={`Revenue and FIFO profitability from ${reportingStart} forward.`}
-        action={<Button className="outline">Export CSV</Button>}
+        description={`Revenue and FIFO profitability from ${rangeStart || "all available dates"}.`}
+        action={<Button className="outline" onClick={exportProfitability}>Export CSV</Button>}
       />
       <section className="metrics three">
         <Metric label="Product revenue" value={money(total.revenue)} />
@@ -560,22 +628,47 @@ export function ProfitabilityPage() {
           <label className="input-search">
             <Search />
             <input
-              placeholder="Search products…"
+              aria-label="Search products by name or SKU"
+              placeholder="Search name or SKU…"
               value={q}
               onChange={(e) => { setQ(e.target.value); setProfitabilityPage(1); }}
             />
           </label>
-          <select>
-            <option>Jan 1 – Jan 31, 2026</option>
-            <option>Last 90 days</option>
-            <option>Year to date</option>
+          <select aria-label="Date range" value={dateRange} onChange={(e) => { setDateRange(e.target.value as ProfitabilityDateRange); setProfitabilityPage(1); }}>
+            <option value="reporting">Reporting period</option>
+            <option value="90">Last 90 days</option>
+            <option value="ytd">Year to date</option>
+            <option value="all">All time</option>
           </select>
           <select value={sort} onChange={(e) => { setSort(e.target.value); setProfitabilityPage(1); }}>
             <option value="profit">Sort: Highest profit</option>
             <option value="margin">Sort: Highest margin</option>
             <option value="revenue">Sort: Revenue</option>
           </select>
+          <Button className="outline compact filter-toggle" aria-expanded={showFilters} onClick={() => setShowFilters((visible) => !visible)}>
+            <Filter /> {showFilters ? "Hide filters" : "More filters"}
+          </Button>
         </div>
+        {showFilters && <div className="table-filter-summary profitability-filters" role="region" aria-label="Profitability filters">
+          <label>Profit status
+            <select value={profitFilter} onChange={(e) => { setProfitFilter(e.target.value); setProfitabilityPage(1); }}>
+              <option value="all">All products</option>
+              <option value="profitable">Profitable</option>
+              <option value="loss">Loss-making</option>
+              <option value="no-sales">No sales</option>
+            </select>
+          </label>
+          <label>Gross margin
+            <select value={marginFilter} onChange={(e) => { setMarginFilter(e.target.value); setProfitabilityPage(1); }}>
+              <option value="all">Any margin</option>
+              <option value="under30">Under 30%</option>
+              <option value="30to50">30%–49.9%</option>
+              <option value="50plus">50% or higher</option>
+            </select>
+          </label>
+          <span className="table-filter-count">Showing {rows.length} of {products.length} products</span>
+          {hasFilters && <Button className="text-button" onClick={clearFilters}>Clear filters</Button>}
+        </div>}
         <div className="table-scroll">
           <table>
             <thead>
@@ -594,6 +687,7 @@ export function ProfitabilityPage() {
                 <tr key={r.p.id}>
                   <td>
                     <b>{r.p.name}</b>
+                    <small>{r.p.description || "No description"}</small>
                     <small>{r.p.sku}</small>
                   </td>
                   <td className="num">{r.units}</td>

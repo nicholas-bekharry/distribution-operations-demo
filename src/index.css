@@ -896,6 +896,42 @@ main {
 .table-card > .card-head {
   padding: 18px 19px 14px;
 }
+.profitability-table {
+  table-layout: fixed;
+}
+.profitability-table th,
+.profitability-table td {
+  padding-inline: 10px;
+}
+.profitability-table th:nth-child(1),
+.profitability-table td:nth-child(1) { width: 26%; }
+.profitability-table th:nth-child(2),
+.profitability-table td:nth-child(2),
+.profitability-table th:nth-child(3),
+.profitability-table td:nth-child(3),
+.profitability-table th:nth-child(4),
+.profitability-table td:nth-child(4),
+.profitability-table th:nth-child(5),
+.profitability-table td:nth-child(5),
+.profitability-table th:nth-child(6),
+.profitability-table td:nth-child(6) { width: 12%; }
+.profitability-table th:nth-child(7),
+.profitability-table td:nth-child(7) { width: 14%; }
+.profitability-table td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.profitability-table td:first-child small {
+  overflow-wrap: anywhere;
+}
+.profitability-table td:first-child small:first-of-type {
+  max-width: 22ch;
+  white-space: normal;
+  line-height: 1.3;
+}
+.profitability-table .bar {
+  min-width: 0;
+}
 .text-link {
   font-size: calc(11px * 1.18);
   color: var(--primary);
