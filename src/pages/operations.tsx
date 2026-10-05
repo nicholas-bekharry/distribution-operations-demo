@@ -156,7 +156,7 @@ export function InventoryPage() {
           footer="Require attention"
         />
       </section>
-      <Card className="table-card profitability-table-card">
+      <Card className="table-card profitability-table-card inventory-table-card">
         <div className="table-toolbar">
           <label className="input-search">
             <Search />
@@ -278,7 +278,7 @@ export function InventoryPage() {
         </div>
       </Card>
       {role !== "sales" && (
-        <Card className="table-card purchase-history">
+        <Card className="table-card purchase-history inventory-purchase-history">
           <div className="card-head">
             <div>
               <h2>Inventory purchases</h2>
