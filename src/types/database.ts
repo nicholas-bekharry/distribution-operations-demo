@@ -258,6 +258,14 @@ export type Database = {
         };
         Returns: string;
       };
+      add_inventory_purchases: {
+        Args: {
+          p_supplier: string;
+          p_purchased_at: string;
+          p_items: Json;
+        };
+        Returns: string[];
+      };
       update_inventory_purchase: {
         Args: {
           p_lot_id: string;

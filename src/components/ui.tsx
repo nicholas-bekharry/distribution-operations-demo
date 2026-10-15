@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowDownRight,
   ArrowUpRight,
-  LoaderCircle,
 } from "lucide-react";
 import { cn, money } from "../utils/format";
 
@@ -28,7 +27,8 @@ export function Badge({
 export function Spinner() {
   return (
     <div className="loading">
-      <LoaderCircle className="spin" size={20} /> Loading data…
+      <img className="loading-logo" src="/favicon.svg" alt="" aria-hidden="true" />
+      Loading data…
     </div>
   );
 }

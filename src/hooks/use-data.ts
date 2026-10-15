@@ -158,6 +158,32 @@ export function useAddInventoryLot() {
   })
 }
 
+export type InventoryPurchaseInput = {
+  productId: string
+  quantity: number
+  cost: number
+}
+
+export function useAddInventoryPurchases() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { supplier: string; purchaseDate: string; items: InventoryPurchaseInput[] }) => {
+      const { error } = await db().rpc('add_inventory_purchases', {
+        p_supplier: input.supplier,
+        p_purchased_at: input.purchaseDate,
+        p_items: input.items.map((item) => ({
+          product_id: item.productId,
+          quantity: item.quantity,
+          unit_cost: item.cost,
+        })),
+      })
+      if (error) throw error
+      return input
+    },
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: ['inventory'] }), client.invalidateQueries({ queryKey: ['products'] })]),
+  })
+}
+
 export type InventoryPurchaseUpdate = {
   id: string
   supplier: string

@@ -67,7 +67,7 @@ export function DashboardPage() {
   const { data: orders, isLoading, isError } = useOrders(),
     { data: customers } = useCustomers(),
     { data: products } = useProducts();
-  const [range, setRange] = useState("12");
+  const [range, setRange] = useState("month");
   const [customerId, setCustomerId] = useState("all");
   const [customerSearch, setCustomerSearch] = useState("");
   const [status, setStatus] = useState("all");

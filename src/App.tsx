@@ -132,7 +132,7 @@ function AuthGate() {
   if (loading)
     return (
       <div className="auth-loading" role="status">
-        <span />
+        <img className="loading-logo" src="/favicon.svg" alt="" aria-hidden="true" />
         Loading…
       </div>
     );
