@@ -46,6 +46,7 @@ import {
   useOrders,
   useProducts,
   useSaveCustomerNotes,
+  useSetOrderItemDropship,
   useUpdateCalendarEvent,
   useFiscalYearStart,
 } from "../hooks/use-data";
@@ -57,6 +58,7 @@ import {
   money,
   multiplyMoney,
   orderTotals,
+  torontoDate,
 } from "../utils/format";
 import { useAuth } from "../auth";
 
@@ -999,7 +1001,7 @@ export function CustomerDetailPage() {
         />
         {financials && (
           <Metric
-            label="FIFO cost"
+            label="Order cost"
             value={money(total.cost)}
             footer="All time"
           />
@@ -1183,11 +1185,7 @@ function PurchasedProducts({
         ),
       );
       const cost = addMoney(
-        ...purchases.flatMap((x) =>
-          x.item.fifo.map((layer) =>
-            multiplyMoney(layer.unitCost, layer.quantity),
-          ),
-        ),
+        ...purchases.map((x) => itemTotals(x.item).cost),
       );
       return { p, purchases, qty, paid, cost };
     })
@@ -1207,7 +1205,7 @@ function PurchasedProducts({
           <h2>Products purchased</h2>
           <p>
             {showFinancials
-              ? "Click a product to see every purchase and its FIFO cost layers."
+              ? "Click a product to see every purchase and its inventory or same day costs."
               : "Click a product to see every purchase and the price paid."}
           </p>
         </div>
@@ -1230,7 +1228,7 @@ function PurchasedProducts({
               <th className="num">Purchases</th>
               <th className="num">Units purchased</th>
               <th className="num">Avg. paid price</th>
-              {showFinancials && <th className="num">FIFO cost</th>}
+              {showFinancials && <th className="num">Order cost</th>}
             </tr>
           </thead>
           <tbody>
@@ -1278,11 +1276,7 @@ function PurchasedProducts({
                                 new Date(a.order.date).getTime(),
                             )
                             .map(({ order, item }) => {
-                              const lineCost = addMoney(
-                                ...item.fifo.map((layer) =>
-                                  multiplyMoney(layer.unitCost, layer.quantity),
-                                ),
-                              );
+                              const lineCost = itemTotals(item).cost;
                               return (
                                 <section
                                   className="purchase-event"
@@ -1326,16 +1320,16 @@ function PurchasedProducts({
                                       </div>
                                       {showFinancials && (
                                         <div>
-                                          <dt>FIFO cost</dt>
+                                          <dt>Order cost</dt>
                                           <dd>{money(lineCost, 2)}</dd>
                                         </div>
                                       )}
                                     </dl>
                                   </div>
                                   {showFinancials && (
-                                    <div className="fifo-box">
+                                      <div className="fifo-box">
                                       <div className="fifo-title">
-                                        <b>FIFO cost breakdown</b>
+                                          <b>Order cost breakdown</b>
                                         <span>
                                           Oldest inventory consumed first
                                         </span>
@@ -1367,8 +1361,14 @@ function PurchasedProducts({
                                             </b>
                                           </div>
                                         ))}
+                                        {item.dropship && (
+                                          <div>
+                                            <span>Same day · {item.dropship.supplier} · {item.dropship.quantity} units × {money(item.dropship.unitCost, 2)}</span>
+                                            <b>{money(multiplyMoney(item.dropship.unitCost, item.dropship.quantity), 2)}</b>
+                                          </div>
+                                        )}
                                         <div className="fifo-total">
-                                          <span>Total FIFO cost</span>
+                                          <span>Total order cost</span>
                                           <b>{money(lineCost, 2)}</b>
                                         </div>
                                       </div>
@@ -1482,7 +1482,7 @@ export function OrdersPage() {
       <PageHeader
         eyebrow="Sales"
         title="Orders"
-        description="Track sales, FIFO costs, and profit on every transaction."
+        description="Track sales, fulfillment costs, and profit on every transaction."
         action={<Button>+ New order</Button>}
       />
       <Card className="table-card">
@@ -1574,7 +1574,13 @@ export function OrderDetailPage() {
     { data: orders, isLoading } = useOrders(),
     { data: customers = [] } = useCustomers(),
     { data: products = [] } = useProducts(),
-    [expanded, setExpanded] = useState<string[]>(["p1"]);
+    [expanded, setExpanded] = useState<string[]>([]);
+  const [dropshipItemId, setDropshipItemId] = useState<string | null>(null);
+  const [dropshipSupplier, setDropshipSupplier] = useState("");
+  const [dropshipQuantity, setDropshipQuantity] = useState("1");
+  const [dropshipUnitCost, setDropshipUnitCost] = useState("");
+  const [dropshipDate, setDropshipDate] = useState("");
+  const setDropship = useSetOrderItemDropship();
   if (isLoading) return <Spinner />;
   const o = orders?.find((x) => x.id === orderId);
   if (!o) return <ErrorState />;
@@ -1586,10 +1592,26 @@ export function OrderDetailPage() {
         Math.max(
           0,
           item.quantity -
-            item.fifo.reduce((lotSum, lot) => lotSum + lot.quantity, 0),
+            item.fifo.reduce((lotSum, lot) => lotSum + lot.quantity, 0) -
+            (item.dropship?.quantity || 0),
         ),
       0,
     );
+  const editingDropshipItem = o.items.find((item) => item.id === dropshipItemId);
+  const openDropshipForm = (itemId: string) => {
+    const item = o.items.find((entry) => entry.id === itemId);
+    if (!item) return;
+    setDropshipItemId(item.id);
+    setDropshipSupplier(item.dropship?.supplier || "");
+    setDropshipQuantity(String(item.dropship?.quantity || Math.max(1, item.quantity - item.fifo.reduce((sum, lot) => sum + lot.quantity, 0))));
+    setDropshipUnitCost(item.dropship?.unitCost.toFixed(2) || "");
+    setDropshipDate(item.dropship?.fulfilledAt || torontoDate(new Date(o.date)));
+    setDropship.reset();
+  };
+  const closeDropshipForm = () => {
+    setDropshipItemId(null);
+    setDropship.reset();
+  };
   return (
     <div className="page">
       <Link className="back" to="/orders">
@@ -1619,15 +1641,15 @@ export function OrderDetailPage() {
               {unallocated === 1 ? "unit" : "units"}
             </b>
             <span>
-              This invoice is saved. Add a dated inventory purchase later and
-              its cost will be allocated automatically.
+              This invoice is saved. Add a dated inventory purchase or record
+              supplier direct fulfillment to complete its cost allocation.
             </span>
           </div>
         </div>
       )}
       <section className={`metrics ${financials ? "four" : "one"}`}>
         <Metric label="Actual invoice revenue" value={money(t.revenue)} />
-        {financials && <Metric label="FIFO cost" value={money(t.cost)} />}
+        {financials && <Metric label="Order cost" value={money(t.cost)} />}
         {financials && (
           <Metric
             label="Gross profit"
@@ -1646,7 +1668,7 @@ export function OrderDetailPage() {
       <Card className="table-card order-items">
         <div className="card-head">
           <div>
-            <h2>{financials ? "Products & FIFO cost" : "Products"}</h2>
+            <h2>{financials ? "Products & order cost" : "Products"}</h2>
             <p>
               Prices shown are the actual prices charged on this QuickBooks
               invoice · {o.items.length} products ·{" "}
@@ -1665,7 +1687,7 @@ export function OrderDetailPage() {
                 <th className="num">Quantity</th>
                 <th className="num">Actual invoice price</th>
                 <th className="num">Revenue</th>
-                {financials && <th className="num">FIFO cost</th>}
+                {financials && <th className="num">Order cost</th>}
                 {financials && <th className="num">Profit</th>}
                 {financials && <th className="num">Margin</th>}
               </tr>
@@ -1675,17 +1697,17 @@ export function OrderDetailPage() {
                 const p = products.find((p) => p.id === i.productId)!,
                   cost = itemTotals(i).cost,
                   rev = itemTotals(i).revenue,
-                  open = expanded.includes(i.productId);
+                  open = expanded.includes(i.id);
                 return (
-                  <>
+                  <Fragment key={i.id}>
                     <tr
                       className="expand-row"
-                      key={i.productId}
+                      key={i.id}
                       onClick={() =>
                         setExpanded((x) =>
                           open
-                            ? x.filter((y) => y !== i.productId)
-                            : [...x, i.productId],
+                            ? x.filter((y) => y !== i.id)
+                            : [...x, i.id],
                         )
                       }
                     >
@@ -1718,13 +1740,17 @@ export function OrderDetailPage() {
                       )}
                     </tr>
                     {open && financials && (
-                      <tr className="fifo-row" key={`${i.productId}-fifo`}>
+                      <tr className="fifo-row" key={`${i.id}-fifo`}>
                         <td colSpan={7}>
                           <div className="fifo-box">
                             <div className="fifo-title">
-                              <b>FIFO cost breakdown</b>
-
-                              <span>Oldest inventory consumed first</span>
+                              <div>
+                                <b>Order cost breakdown</b>
+                                <span>FIFO stock cost plus any same day fulfillment</span>
+                              </div>
+                              <Button className="outline compact" onClick={() => openDropshipForm(i.id)}>
+                                {i.dropship ? "Edit same day" : "Record same day"}
+                              </Button>
                             </div>
                             <div className="layers">
                               {i.fifo.map((l, n) => (
@@ -1745,8 +1771,19 @@ export function OrderDetailPage() {
                                   </b>
                                 </div>
                               ))}
+                              {i.dropship && (
+                                <div className="dropship-cost-row">
+                                  <span className="layer-num">D</span>
+                                  <div>
+                                    <b>Same day · {i.dropship.supplier}</b>
+                                    <small>Fulfilled {date(i.dropship.fulfilledAt, true)}</small>
+                                  </div>
+                                  <span>{i.dropship.quantity} units × {money(i.dropship.unitCost, 2)}</span>
+                                  <b>{money(multiplyMoney(i.dropship.unitCost, i.dropship.quantity), 2)}</b>
+                                </div>
+                              )}
                               <div className="fifo-total">
-                                <span>Total FIFO cost</span>
+                                <span>Total order cost</span>
                                 <b>{money(cost, 2)}</b>
                               </div>
                             </div>
@@ -1754,13 +1791,64 @@ export function OrderDetailPage() {
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 );
               })}
             </tbody>
           </table>
         </div>
       </Card>
+      {editingDropshipItem && (
+        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) closeDropshipForm();
+        }}>
+          <section className="modal-card calendar-modal" role="dialog" aria-modal="true" aria-labelledby="dropship-title">
+            <div className="modal-head">
+              <div>
+                <h2 id="dropship-title">{editingDropshipItem.dropship ? "Edit same day" : "Record same day"}</h2>
+                <p>{products.find((product) => product.id === editingDropshipItem.productId)?.name || "Order item"} · {editingDropshipItem.quantity} units on the invoice</p>
+              </div>
+              <Button className="icon-button" aria-label="Close" onClick={closeDropshipForm}><X /></Button>
+            </div>
+            <form onSubmit={async (event) => {
+              event.preventDefault();
+              try {
+                await setDropship.mutateAsync({
+                  orderItemId: editingDropshipItem.id,
+                  supplier: dropshipSupplier.trim(),
+                  quantity: Number(dropshipQuantity),
+                  unitCost: Number(dropshipUnitCost),
+                  fulfilledAt: dropshipDate,
+                });
+                closeDropshipForm();
+              } catch {
+                // Keep the form open so the mutation error can be shown.
+              }
+            }}>
+              <div className="form-grid">
+                <label>Supplier<input required minLength={2} value={dropshipSupplier} onChange={(event) => setDropshipSupplier(event.target.value)} placeholder="Supplier name" /></label>
+                <label>Same day quantity<input type="number" required min="1" max={editingDropshipItem.quantity} step="1" value={dropshipQuantity} onChange={(event) => setDropshipQuantity(event.target.value)} /></label>
+                <label>Unit cost<input type="number" required min="0" step="0.01" value={dropshipUnitCost} onChange={(event) => setDropshipUnitCost(event.target.value)} placeholder="0.00" /></label>
+                <label>Fulfillment date<input type="date" required value={dropshipDate} onChange={(event) => setDropshipDate(event.target.value)} /></label>
+              </div>
+              <p className="dropship-form-note">These units will be removed from the order’s FIFO allocation and returned to inventory. Later sales may consume them through FIFO.</p>
+              {setDropship.isError && <div className="form-error">{setDropship.error.message || "Could not save same day details."}</div>}
+              <div className="form-actions">
+                {editingDropshipItem.dropship && <Button type="button" className="danger outline" disabled={setDropship.isPending} onClick={async () => {
+                  try {
+                    await setDropship.mutateAsync({ orderItemId: editingDropshipItem.id, supplier: null, quantity: 0, unitCost: null, fulfilledAt: null });
+                    closeDropshipForm();
+                  } catch {
+                    // Keep the form open so the mutation error can be shown.
+                  }
+                }}>Remove same day</Button>}
+                <Button type="button" className="outline" onClick={closeDropshipForm}>Cancel</Button>
+                <Button type="submit" disabled={setDropship.isPending}>{setDropship.isPending ? "Saving…" : "Save same day"}</Button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

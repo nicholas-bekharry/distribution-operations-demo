@@ -193,6 +193,28 @@ export type Database = {
         >;
         Relationships: [];
       };
+      order_item_dropships: {
+        Row: {
+          order_item_id: string;
+          supplier: string;
+          quantity: number;
+          unit_cost: number;
+          fulfilled_at: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        Insert: {
+          order_item_id: string;
+          supplier: string;
+          quantity: number;
+          unit_cost: number;
+          fulfilled_at: string;
+          updated_at?: string;
+          updated_by?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["order_item_dropships"]["Insert"]>;
+        Relationships: [];
+      };
       customer_notes: {
         Row: {
           id: string;
@@ -280,6 +302,16 @@ export type Database = {
       delete_inventory_purchase: {
         Args: {
           p_lot_id: string;
+        };
+        Returns: undefined;
+      };
+      set_order_item_dropship: {
+        Args: {
+          p_order_item_id: string;
+          p_supplier: string | null;
+          p_quantity: number;
+          p_unit_cost: number | null;
+          p_fulfilled_at: string | null;
         };
         Returns: undefined;
       };

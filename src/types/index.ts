@@ -27,10 +27,18 @@ export type Product = {
   fifoCost: number;
 };
 export type OrderItem = {
+  id: string;
   productId: string;
   quantity: number;
   unitPrice: number;
   fifo: FIFOConsumption[];
+  dropship: DropshipAllocation | null;
+};
+export type DropshipAllocation = {
+  supplier: string;
+  quantity: number;
+  unitCost: number;
+  fulfilledAt: string;
 };
 export type Order = {
   id: string;

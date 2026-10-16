@@ -37,20 +37,29 @@ async function fetchInventory(): Promise<InventoryLot[]> {
 }
 
 async function fetchOrders(role: UserRole): Promise<Order[]> {
-  const [orderResult, itemResult, fifoResult] = await Promise.all([
+  const [orderResult, itemResult, fifoResult, dropshipResult] = await Promise.all([
     db().from('orders').select('*').is('deleted_at', null).order('ordered_at', { ascending: false }),
     db().from('order_items').select('*'),
     role === 'admin' ? db().from('fifo_consumptions').select('*') : db().rpc('get_fifo_allocated_quantities'),
+    role === 'admin' ? db().from('order_item_dropships').select('*') : Promise.resolve({ data: [], error: null }),
   ])
   if (orderResult.error) throw orderResult.error
   if (itemResult.error) throw itemResult.error
   if (fifoResult.error) throw fifoResult.error
+  if (dropshipResult.error) throw dropshipResult.error
   return orderResult.data.map((row) => ({
     id: row.id, number: row.number, customerId: row.customer_id, date: row.ordered_at, status: row.status,
     items: itemResult.data.filter((item) => item.order_id === row.id).map((item) => ({
+      id: item.id,
       productId: item.product_id,
       quantity: item.quantity,
       unitPrice: item.unit_price,
+      dropship: dropshipResult.data.find((dropship) => dropship.order_item_id === item.id)
+        ? (() => {
+            const dropship = dropshipResult.data.find((entry) => entry.order_item_id === item.id)!
+            return { supplier: dropship.supplier, quantity: dropship.quantity, unitCost: dropship.unit_cost, fulfilledAt: dropship.fulfilled_at }
+          })()
+        : null,
       fifo: role === 'admin'
         ? fifoResult.data.filter((lot) => lot.order_item_id === item.id).map((lot) => ({ lotId: 'inventory_lot_id' in lot ? String(lot.inventory_lot_id) : '', label: 'label' in lot ? String(lot.label) : '', quantity: Number(lot.quantity), unitCost: 'unit_cost' in lot ? Number(lot.unit_cost) : 0 }))
         : fifoResult.data.filter((lot) => lot.order_item_id === item.id).map((lot) => ({ lotId: '', label: 'FIFO allocated', quantity: Number(lot.quantity), unitCost: 0 })),
@@ -228,6 +237,34 @@ export function useDeleteInventoryLot() {
       client.invalidateQueries({ queryKey: ['inventory'] }),
       client.invalidateQueries({ queryKey: ['products'] }),
       client.invalidateQueries({ queryKey: ['orders'] }),
+    ]),
+  })
+}
+
+export function useSetOrderItemDropship() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: {
+      orderItemId: string
+      supplier: string | null
+      quantity: number
+      unitCost: number | null
+      fulfilledAt: string | null
+    }) => {
+      const { error } = await db().rpc('set_order_item_dropship', {
+        p_order_item_id: input.orderItemId,
+        p_supplier: input.supplier,
+        p_quantity: input.quantity,
+        p_unit_cost: input.unitCost,
+        p_fulfilled_at: input.fulfilledAt,
+      })
+      if (error) throw error
+      return input
+    },
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: ['orders'] }),
+      client.invalidateQueries({ queryKey: ['inventory'] }),
+      client.invalidateQueries({ queryKey: ['products'] }),
     ]),
   })
 }

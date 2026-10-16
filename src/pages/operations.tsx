@@ -566,7 +566,7 @@ export function ProfitabilityPage() {
     const periodLabel = rangeStart || "all-time";
     downloadCsv(
       `product-profitability-${periodLabel}.csv`,
-      ["Product", "Description", "SKU", "Units sold", "Revenue", "FIFO cost", "Profit", "Margin"],
+      ["Product", "Description", "SKU", "Units sold", "Revenue", "Order cost", "Profit", "Margin"],
       rows.map((row) => [
         row.p.name,
         row.p.description,
@@ -584,12 +584,12 @@ export function ProfitabilityPage() {
       <PageHeader
         eyebrow="Analytics"
         title="Product profitability"
-        description={`Revenue and FIFO profitability from ${rangeStart || "all available dates"}.`}
+        description={`Revenue and fulfillment profitability from ${rangeStart || "all available dates"}.`}
         action={<Button className="outline" onClick={exportProfitability}>Export CSV</Button>}
       />
       <section className="metrics three">
         <Metric label="Product revenue" value={money(total.revenue)} />
-        <Metric label="FIFO cost" value={money(total.cost)} />
+        <Metric label="Order cost" value={money(total.cost)} />
         <Metric
           label="Gross profit"
           value={money(total.revenue - total.cost)}
@@ -650,7 +650,7 @@ export function ProfitabilityPage() {
                 <th>Product</th>
                 <th className="num">Units sold</th>
                 <th className="num">Revenue</th>
-                <th className="num">FIFO cost</th>
+                <th className="num">Order cost</th>
                 <th className="num">Profit</th>
                 <th className="num">Margin</th>
                 <th>Profit contribution</th>
@@ -1092,11 +1092,11 @@ export function ProductsPage() {
                 {selectedSales.length ? (
                   <div className="table-scroll">
                     <table>
-                      <thead><tr><th>Date</th><th>Invoice</th><th className="num">Quantity</th><th className="num">Price / unit</th>{financials && <th className="num">FIFO cost</th>}</tr></thead>
+                      <thead><tr><th>Date</th><th>Invoice</th><th className="num">Quantity</th><th className="num">Price / unit</th>{financials && <th className="num">Order cost</th>}</tr></thead>
                       <tbody>{visibleSales.map(({ order, item }) => {
                         const totals = itemTotals(item);
                         return (
-                          <tr key={`${order.id}-${item.productId}`}>
+                          <tr key={`${order.id}-${item.id}`}>
                             <td>{date(order.date, true)}</td>
                             <td><Link to="/orders/$orderId" params={{ orderId: order.id }}>{order.number} <ExternalLink /></Link></td>
                             <td className="num">{item.quantity.toLocaleString()}</td>

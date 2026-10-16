@@ -37,7 +37,10 @@ export const cn = (...classes: (string | false | null | undefined)[]) => classes
 export const itemTotals = (item: OrderItem) => {
   const quantity = item.quantity
   const revenue = multiplyMoney(item.unitPrice, quantity)
-  const cost = addMoney(...item.fifo.map((lot) => multiplyMoney(lot.unitCost, lot.quantity)))
+  const cost = addMoney(
+    ...item.fifo.map((lot) => multiplyMoney(lot.unitCost, lot.quantity)),
+    ...(item.dropship ? [multiplyMoney(item.dropship.unitCost, item.dropship.quantity)] : []),
+  )
   return { quantity, revenue, cost, profit: roundMoney(revenue - cost) }
 }
 export const orderTotals = (order: Order) => {

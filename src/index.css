@@ -497,6 +497,16 @@ button:disabled {
   border-color: var(--primary);
   color: #fff;
 }
+.button.inventory-report-download {
+  background: #c2410c;
+  border-color: #c2410c;
+  color: #fff;
+}
+.button.quote-download {
+  background: #475569;
+  border-color: #475569;
+  color: #fff;
+}
 .button.small {
   height: 31px;
   min-height: 31px;
@@ -552,7 +562,54 @@ main {
   gap: 24px;
   margin-bottom: 25px;
 }
-.builder-header-actions { display: flex; gap: 9px; flex-wrap: wrap; justify-content: flex-end; }
+.builder-header-actions {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 10px;
+  max-width: 760px;
+}
+.builder-action-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft, #f8fafc);
+}
+.builder-action-group { display: grid; gap: 7px; }
+.builder-action-label {
+  display: block;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.builder-action-help {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.builder-action-buttons { display: flex; flex-wrap: wrap; gap: 7px; }
+.builder-action-buttons .button {
+  min-height: 36px;
+  padding-inline: 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.builder-clear-button {
+  min-height: 36px;
+  padding-inline: 10px;
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+  white-space: nowrap;
+}
 .page-header > div:last-child,
 .page-header > button:last-child {
   flex-shrink: 0;
@@ -675,6 +732,15 @@ main {
 .builder-remove { display: grid; place-items: center; width: 29px; height: 29px; padding: 0; border: 0; border-radius: 6px; color: var(--muted); background: transparent; }
 .builder-remove:hover { color: var(--red); background: var(--red-soft); }
 .builder-remove svg { width: 15px; }
+.builder-line-actions { display: flex; align-items: center; gap: 5px; }
+.builder-edit { display: flex; align-items: center; gap: 4px; height: 29px; padding: 0 7px; border: 0; border-radius: 6px; color: var(--primary); background: transparent; font-size: 11px; }
+.builder-edit:hover { background: var(--primary-soft); }
+.builder-edit svg { width: 13px; }
+.builder-edit-row td { background: var(--surface2); }
+.builder-edit-form { display: grid; grid-template-columns: 1fr 0.8fr 1.4fr auto; align-items: end; gap: 10px; padding: 5px 0; }
+.builder-edit-form > label { display: flex; flex-direction: column; gap: 5px; color: var(--text); font-size: 11px; font-weight: 600; }
+.builder-edit-form input { width: 100%; min-width: 0; height: 34px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 12px; }
+.builder-edit-form .builder-custom-actions { flex-wrap: nowrap; }
 .builder-search { display: flex; align-items: center; gap: 8px; padding: 0 11px; border: 1px solid var(--border); border-radius: 7px; }
 .builder-search svg { width: 16px; color: var(--muted); }
 .builder-search input { width: 100%; height: 38px; border: 0; outline: 0; background: transparent; font-size: 13px; }
@@ -687,6 +753,38 @@ main {
 .builder-product-option-copy b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .builder-product-option > svg { width: 15px; color: var(--muted); }
 .builder-no-results { padding: 28px 10px; color: var(--muted); font-size: 12px; text-align: center; }
+.builder-custom-entry-actions { display: flex; gap: 8px; margin-bottom: 13px; }
+.builder-custom-entry-actions .button { flex: 1; justify-content: center; }
+.builder-custom-entry-actions svg, .builder-custom-actions svg { width: 15px; }
+.builder-custom-form { display: flex; flex-direction: column; gap: 12px; margin: 0 0 16px; padding: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); }
+.builder-custom-form > label, .builder-custom-prices > label { display: flex; flex-direction: column; gap: 5px; color: var(--text); font-size: 12px; font-weight: 600; }
+.builder-custom-form label > small { display: inline; color: var(--muted); font-size: 10px; font-weight: 400; }
+.builder-custom-form input, .builder-paste-import textarea { width: 100%; min-width: 0; height: 36px; padding: 0 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); font-size: 12px; }
+.builder-custom-form input:focus, .builder-paste-import textarea:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+.builder-custom-prices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.builder-custom-money { display: flex; align-items: center; height: 36px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); }
+.builder-custom-money > span { padding: 0 0 0 9px; font-size: 12px; }
+.builder-custom-money input { height: 34px; border: 0; background: transparent; }
+.builder-custom-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.builder-batch-heading { display: flex; justify-content: space-between; }
+.builder-batch-heading > div { display: flex; flex-direction: column; gap: 3px; }
+.builder-batch-heading b { font-size: 13px; }
+.builder-batch-heading small { color: var(--muted); font-size: 11px; }
+.builder-batch-row { display: flex; flex-direction: column; gap: 10px; padding: 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
+.builder-batch-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr); gap: 9px; }
+.builder-batch-fields > label, .builder-batch-prices > label { display: flex; flex-direction: column; gap: 5px; color: var(--text); font-size: 11px; font-weight: 600; }
+.builder-batch-fields .builder-batch-description { grid-column: 1 / -1; }
+.builder-batch-prices { display: grid; grid-template-columns: 1fr 1fr 0.65fr 30px; align-items: end; gap: 8px; }
+.builder-batch-prices input { height: 33px; padding: 0 7px; }
+.builder-batch-prices .builder-remove { margin-bottom: 2px; }
+.builder-batch-prices .builder-remove:disabled { opacity: .35; cursor: not-allowed; }
+.builder-batch-form .builder-custom-actions { flex-wrap: wrap; }
+.builder-paste-import { display: flex; flex-direction: column; gap: 7px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.builder-paste-import > label { font-size: 12px; font-weight: 600; }
+.builder-paste-import p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.45; }
+.builder-paste-import textarea { height: auto; min-height: 95px; padding: 8px; resize: vertical; font-family: inherit; line-height: 1.45; }
+.builder-paste-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.builder-paste-actions small { color: var(--muted); font-size: 11px; }
 @media (max-width: 760px) { .builder-metrics { grid-template-columns: repeat(2, 1fr); } }
 .dash-grid {
   display: grid;
@@ -1487,6 +1585,38 @@ select:focus {
   display: flex;
   flex-direction: column;
   padding: 4px 10px;
+}
+.order-items .fifo-title {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.order-items .fifo-title > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.order-items .fifo-title span {
+  display: block;
+}
+.order-items .fifo-title .button {
+  align-self: center;
+  white-space: nowrap;
+}
+.order-items .fifo-box {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.dropship-cost-row .layer-num {
+  background: var(--green-soft, var(--primary-soft));
+  color: var(--green, var(--primary));
+}
+.dropship-form-note {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
 }
 .fifo-title b {
   font-size: calc(11px * 1.18);
@@ -2605,6 +2735,16 @@ select:focus {
   margin: 2px 0;
 }
 @media (max-width: 1050px) {
+  .order-builder-page .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .builder-header-actions {
+    width: 100%;
+    max-width: none;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
   .metrics.four {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -3452,6 +3592,14 @@ td small {
   .page-header > button:last-child,
   .page-header .button {
     width: 100%;
+  }
+  .page-header .builder-action-buttons .button {
+    width: auto;
+    flex: 1 1 140px;
+  }
+  .page-header .builder-clear-button {
+    width: auto;
+    flex: 0 0 auto;
   }
   .metrics.four,
   .metrics.three {
