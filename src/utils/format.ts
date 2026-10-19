@@ -46,7 +46,9 @@ export const itemTotals = (item: OrderItem) => {
 export const orderTotals = (order: Order) => {
   const items = order.items.map(itemTotals)
   const revenue = addMoney(...items.map((item) => item.revenue))
-  const cost = addMoney(...items.map((item) => item.cost))
+  const productCost = addMoney(...items.map((item) => item.cost))
+  const cost = addMoney(productCost, order.freightCost ?? 0)
+  const grossProfit = roundMoney(revenue - productCost)
   const profit = roundMoney(revenue - cost)
-  return { revenue, cost, profit, margin: revenue ? (profit / revenue) * 100 : 0 }
+  return { revenue, cost, grossProfit, grossMargin: revenue ? (grossProfit / revenue) * 100 : 0, profit, margin: revenue ? (profit / revenue) * 100 : 0 }
 }

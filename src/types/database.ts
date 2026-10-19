@@ -153,6 +153,12 @@ export type Database = {
         Update: Partial<Database["public"]["Tables"]["orders"]["Insert"]>;
         Relationships: [];
       };
+      order_freight: {
+        Row: { order_id: string; cost: number };
+        Insert: { order_id: string; cost: number };
+        Update: { cost?: number };
+        Relationships: [];
+      };
       order_items: {
         Row: {
           id: string;

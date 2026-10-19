@@ -211,7 +211,7 @@ const downloadQuote = (
 const downloadInternalOrder = (
   lines: OrderLine[],
   products: Map<string, Product>,
-  totals: { revenue: number; cost: number },
+  totals: { revenue: number; cost: number; freight: number | null },
 ) => {
   const rows = lines
     .map((line) => {
@@ -232,7 +232,7 @@ const downloadInternalOrder = (
   const margin = totals.revenue ? (profit / totals.revenue) * 100 : 0;
   const documentMarkup = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Internal Order - ${orderDate}</title></head>
-<body style="margin:0;padding:24px 12px;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#172036;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:1100px;background:#ffffff;border:1px solid #e4e7ec;border-radius:8px;"><tr><td style="padding:28px 28px 20px;border-bottom:2px solid #087c5b;"><div style="margin:0 0 8px;color:#087c5b;font-size:12px;line-height:16px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;">Internal use only · Staff review</div><h1 style="margin:0 0 8px;font-size:28px;line-height:34px;color:#172036;">Order detail</h1><p style="margin:0;font-size:14px;line-height:20px;color:#697386;">Prepared ${orderDate} · Review stock, costs, and expected profit before confirming the sale.</p></td></tr><tr><td style="padding:20px 28px 28px;overflow-x:auto;"><table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;min-width:940px;"><thead><tr><th align="left" style="padding:0 8px 8px 0;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Product</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Order qty</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Stock on hand</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Unit cost</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Sale price / unit</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Total cost</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Selling total</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Line profit</th><th align="right" style="padding:0 0 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Margin</th></tr></thead><tbody>${rows}</tbody></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0 auto;width:280px;"><tr><td style="padding:5px 0;font-size:14px;line-height:20px;color:#b42318;">Total cost</td><td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:#b42318;">${money(totals.cost)}</td></tr><tr><td style="padding:5px 0;font-size:14px;line-height:20px;color:${profit > 0 ? "#087c5b" : "#b42318"};">Gross profit</td><td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:${profit > 0 ? "#087c5b" : "#b42318"};">${money(profit)}</td></tr><tr><td style="padding:5px 0;font-size:14px;line-height:20px;color:#172036;">Overall margin</td><td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:#172036;">${margin.toFixed(1)}%</td></tr><tr><td style="border-top:2px solid #087c5b;padding:12px 0 0;font-size:18px;line-height:24px;font-weight:bold;color:#2563eb;">Selling total</td><td align="right" style="border-top:2px solid #087c5b;padding:12px 0 0;font-size:18px;line-height:24px;font-weight:bold;color:#2563eb;">${money(totals.revenue)}</td></tr></table></td></tr></table></td></tr></table></body></html>`;
+<body style="margin:0;padding:24px 12px;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#172036;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:1100px;background:#ffffff;border:1px solid #e4e7ec;border-radius:8px;"><tr><td style="padding:28px 28px 20px;border-bottom:2px solid #087c5b;"><div style="margin:0 0 8px;color:#087c5b;font-size:12px;line-height:16px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;">Internal use only · Staff review</div><h1 style="margin:0 0 8px;font-size:28px;line-height:34px;color:#172036;">Order detail</h1><p style="margin:0;font-size:14px;line-height:20px;color:#697386;">Prepared ${orderDate} · Review stock, costs, and expected profit before confirming the sale.</p></td></tr><tr><td style="padding:20px 28px 28px;overflow-x:auto;"><table width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;min-width:940px;"><thead><tr><th align="left" style="padding:0 8px 8px 0;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Product</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Order qty</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Stock on hand</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Unit cost</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Sale price / unit</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Total cost</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Selling total</th><th align="right" style="padding:0 8px 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Line profit</th><th align="right" style="padding:0 0 8px;background:#f8fafc;font-size:11px;line-height:15px;text-transform:uppercase;letter-spacing:.05em;color:#697386;">Margin</th></tr></thead><tbody>${rows}</tbody></table><table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0 auto;width:280px;"><tr><td style="padding:5px 0;font-size:14px;line-height:20px;color:#b42318;">Estimated freight</td><td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:#b42318;">${totals.freight === null ? "Not entered" : money(totals.freight)}</td></tr><tr><td style="padding:5px 0;font-size:14px;line-height:20px;color:#b42318;">Total cost</td><td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:#b42318;">${money(totals.cost)}</td></tr><tr><td style="padding:5px 0;font-size:14px;line-height:20px;color:${profit > 0 ? "#087c5b" : "#b42318"};">Gross profit</td><td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:${profit > 0 ? "#087c5b" : "#b42318"};">${money(profit)}</td></tr><tr><td style="padding:5px 0;font-size:14px;line-height:20px;color:#172036;">Overall margin</td><td align="right" style="padding:5px 0;font-size:14px;line-height:20px;color:#172036;">${margin.toFixed(1)}%</td></tr><tr><td style="border-top:2px solid #087c5b;padding:12px 0 0;font-size:18px;line-height:24px;font-weight:bold;color:#2563eb;">Selling total</td><td align="right" style="border-top:2px solid #087c5b;padding:12px 0 0;font-size:18px;line-height:24px;font-weight:bold;color:#2563eb;">${money(totals.revenue)}</td></tr></table></td></tr></table></td></tr></table></body></html>`;
   const url = URL.createObjectURL(
     new Blob([documentMarkup], { type: "text/html;charset=utf-8" }),
   );
@@ -354,6 +354,7 @@ export function OrderBuilderPage() {
   const [lines, setLines] = useState<OrderLine[]>(() =>
     readOrderBuilderDraft(draftKey),
   );
+  const [freightInput, setFreightInput] = useState(() => sessionStorage.getItem(`${draftKey}:freight`) ?? "");
   const [salesOrderCopied, setSalesOrderCopied] = useState(false);
   const [estimateCopied, setEstimateCopied] = useState(false);
   const [customItemOpen, setCustomItemOpen] = useState(false);
@@ -384,6 +385,11 @@ export function OrderBuilderPage() {
       sessionStorage.removeItem(draftKey);
     }
   }, [draftKey, lines]);
+
+  useEffect(() => {
+    if (freightInput === "") sessionStorage.removeItem(`${draftKey}:freight`);
+    else sessionStorage.setItem(`${draftKey}:freight`, freightInput);
+  }, [draftKey, freightInput]);
 
   const recentPrices = useMemo(() => {
     const prices = new Map<string, number>();
@@ -418,7 +424,7 @@ export function OrderBuilderPage() {
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
-  const totals = lines.reduce(
+  const productTotals = lines.reduce(
     (result, line) => {
       const product = selectedProducts.get(line.productId);
       if (!product) return result;
@@ -428,6 +434,8 @@ export function OrderBuilderPage() {
     },
     { revenue: 0, cost: 0 },
   );
+  const freight = freightInput === "" ? null : parseAmount(freightInput);
+  const totals = { ...productTotals, cost: productTotals.cost + (freight ?? 0), freight };
   const profit = totals.revenue - totals.cost;
   const margin = totals.revenue ? (profit / totals.revenue) * 100 : 0;
 
@@ -601,7 +609,7 @@ export function OrderBuilderPage() {
               </div>
             </div>}
             {lines.length > 0 && (
-              <Button className="builder-clear-button" onClick={() => setLines([])}>
+              <Button className="builder-clear-button" onClick={() => { setLines([]); setFreightInput(""); }}>
                 <X /> Clear builder
               </Button>
             )}
@@ -619,12 +627,12 @@ export function OrderBuilderPage() {
         <div className="card metric">
           <div className="metric-label">Total cost</div>
           <div className="metric-value">{money(totals.cost)}</div>
-          <div className="metric-footer">Based on entered unit costs</div>
+          <div className="metric-footer">Includes estimated freight when entered</div>
         </div>
         <div className="card metric">
           <div className="metric-label">Gross profit</div>
           <div className="metric-value profit">{money(profit)}</div>
-          <div className="metric-footer">Selling total less cost</div>
+          <div className="metric-footer">Selling total less product and freight costs</div>
         </div>
         <div className="card metric">
           <div className="metric-label">Overall margin</div>
@@ -634,6 +642,19 @@ export function OrderBuilderPage() {
           <div className="metric-footer">Profit as a share of sales</div>
         </div>
       </section>
+
+      <Card className="freight-card">
+        <div className="freight-card-copy">
+          <h2>Estimated outbound freight</h2>
+          <p>Internal cost included in your estimated profit. It will not appear on the customer quote.</p>
+        </div>
+        <div className="form-grid freight-field">
+          <label>Freight cost
+            <div className="input-prefix"><span>$</span><input type="number" min="0" step="0.01" inputMode="decimal" placeholder="Not entered" value={freightInput} onChange={(event) => setFreightInput(event.target.value)} /><i>CAD</i></div>
+            <small>Leave blank if the cost is unknown.</small>
+          </label>
+        </div>
+      </Card>
 
       <div className="order-builder-grid">
         <Card className="builder-lines-card">

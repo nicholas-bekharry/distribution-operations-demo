@@ -47,6 +47,7 @@ import {
   useProducts,
   useSaveCustomerNotes,
   useSetOrderItemDropship,
+  useSaveOrderFreight,
   useUpdateCalendarEvent,
   useFiscalYearStart,
 } from "../hooks/use-data";
@@ -772,6 +773,7 @@ function OrdersTable({
 }) {
   const { can } = useAuth();
   const financials = can("view_financials");
+  const hasFreight = financials && orders.some((order) => order.freightCost !== null);
   return (
     <div className="table-scroll">
       <table>
@@ -782,8 +784,9 @@ function OrdersTable({
             <th>Date</th>
             <th>Status</th>
             <th className="num">Revenue</th>
+            {hasFreight && <th className="num">Freight</th>}
             {financials && <th className="num">Profit</th>}
-            {financials && <th className="num">Margin</th>}
+            {financials && <th className="num">Margin / Net Margin</th>}
             <th />
           </tr>
         </thead>
@@ -820,6 +823,11 @@ function OrdersTable({
                 <td className="num">
                   <MoneyCell value={t.revenue} />
                 </td>
+                {hasFreight && (
+                  <td className="num">
+                    {o.freightCost !== null && <MoneyCell value={o.freightCost} />}
+                  </td>
+                )}
                 {financials && (
                   <td className={`num ${t.profit < 0 ? "loss" : "profit"}`}>
                     <MoneyCell value={t.profit} />
@@ -827,7 +835,9 @@ function OrdersTable({
                 )}
                 {financials && (
                   <td className="num">
-                    <Margin value={t.margin} />
+                    <Margin value={t.grossMargin} />
+                    <span className="muted"> / </span>
+                    {o.freightCost === null ? <span className="muted">—</span> : <Margin value={t.margin} />}
                   </td>
                 )}
                 <td>
@@ -1437,8 +1447,10 @@ export function OrdersPage() {
   );
   const exportOrders = () => {
     const financials = can("view_financials");
+    const hasFreight = financials && filtered.some((order) => order.freightCost !== null);
     const headers = ["Order", "Customer", "Date", "Status", "Revenue"];
-    if (financials) headers.push("Profit", "Margin");
+    if (hasFreight) headers.push("Freight");
+    if (financials) headers.push("Profit", "Margin", "Net Margin");
     const rows = filtered.map((order) => {
       const customer = customers.find(
         (candidate) => candidate.id === order.customerId,
@@ -1451,8 +1463,13 @@ export function OrdersPage() {
         order.status,
         totals.revenue.toFixed(2),
       ];
+      if (hasFreight) row.push(order.freightCost === null ? "" : order.freightCost.toFixed(2));
       if (financials)
-        row.push(totals.profit.toFixed(2), `${totals.margin.toFixed(2)}%`);
+        row.push(
+          totals.profit.toFixed(2),
+          `${totals.grossMargin.toFixed(2)}%`,
+          order.freightCost === null ? "" : `${totals.margin.toFixed(2)}%`,
+        );
       return row;
     });
     const csv = [headers, ...rows]
@@ -1567,6 +1584,66 @@ export function OrdersPage() {
   );
 }
 
+function OrderFreightForm({ orderId, cost }: { orderId: string; cost: number | null }) {
+  const [value, setValue] = useState(cost === null ? "" : cost.toFixed(2));
+  const [editing, setEditing] = useState(cost === null);
+  const save = useSaveOrderFreight();
+  const [message, setMessage] = useState("");
+  return (
+    <Card className="order-freight-card">
+      <div className="order-freight-copy">
+        <h2>Actual outbound freight</h2>
+        <p>Record the shipping cost paid by the business. It is included in this order’s net profit.</p>
+      </div>
+      {cost !== null && !editing ? (
+        <div className="order-freight-saved">
+          <div>
+            <span>Recorded freight</span>
+            <strong>{money(cost)}</strong>
+          </div>
+          <Button type="button" className="outline" onClick={() => {
+            setValue(cost.toFixed(2));
+            setMessage("");
+            setEditing(true);
+          }}>Edit</Button>
+        </div>
+      ) : (
+        <form className="order-freight-form" onSubmit={async (event) => {
+          event.preventDefault();
+          const amount = value === "" ? null : Number(value);
+          if (amount !== null && (!Number.isFinite(amount) || amount < 0 || amount > 9999999999.99 || !/^\d+(\.\d{1,2})?$/.test(value))) {
+            setMessage("Enter a non-negative amount with at most two decimal places.");
+            return;
+          }
+          try {
+            await save.mutateAsync({ orderId, cost: amount });
+            setEditing(amount === null);
+            setMessage(amount === null ? "Freight cost removed." : "Freight cost saved.");
+          } catch {
+            setMessage("Could not save freight cost. Please try again.");
+          }
+        }}>
+          <div className="form-grid freight-field">
+            <label>Freight cost
+              <div className="input-prefix"><span>$</span><input type="number" min="0" max="9999999999.99" step="0.01" inputMode="decimal" placeholder="0.00" required={cost === null} disabled={save.isPending} value={value} onChange={(event) => { setValue(event.target.value); setMessage(""); }} /><i>CAD</i></div>
+              <small>{cost === null ? "Enter 0.00 if there was no charge." : "Clear the amount and save to remove it."}</small>
+            </label>
+          </div>
+          <div className="order-freight-actions">
+            <Button type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : cost === null ? "Save freight" : "Save changes"}</Button>
+            {cost !== null && <Button type="button" className="outline" disabled={save.isPending} onClick={() => {
+              setValue(cost.toFixed(2));
+              setMessage("");
+              setEditing(false);
+            }}>Cancel</Button>}
+          </div>
+        </form>
+      )}
+      {message && <p className="freight-message" role="status">{message}</p>}
+    </Card>
+  );
+}
+
 export function OrderDetailPage() {
   const { can } = useAuth();
   const financials = can("view_financials");
@@ -1647,24 +1724,35 @@ export function OrderDetailPage() {
           </div>
         </div>
       )}
-      <section className={`metrics ${financials ? "four" : "one"}`}>
+      <section className={`metrics ${financials ? "three" : "one"}`}>
         <Metric label="Actual invoice revenue" value={money(t.revenue)} />
-        {financials && <Metric label="Order cost" value={money(t.cost)} />}
         {financials && (
           <Metric
             label="Gross profit"
-            value={money(t.profit)}
-            intent={t.profit < 0 ? "negative" : "positive"}
+            value={money(t.grossProfit)}
+            intent={t.grossProfit < 0 ? "negative" : "positive"}
+            footer="Before freight"
           />
         )}
         {financials && (
           <Metric
-            label="Profit margin"
-            value={`${t.margin.toFixed(1)}%`}
-            intent={t.margin < 0 ? "negative" : "default"}
+            label="Net profit"
+            value={o.freightCost === null ? "—" : money(t.profit)}
+            intent={o.freightCost === null ? "default" : t.profit < 0 ? "negative" : "positive"}
+            footer={o.freightCost === null ? "Enter freight to calculate" : "After product cost and freight"}
+          />
+        )}
+        {financials && <Metric label="Order cost" value={money(t.cost)} footer="Includes entered freight" />}
+        {financials && <Metric label="Freight cost" value={o.freightCost === null ? "Not entered" : money(o.freightCost)} />}
+        {financials && (
+          <Metric
+            label="Net margin"
+            value={o.freightCost === null ? "—" : `${t.margin.toFixed(1)}%`}
+            intent={o.freightCost !== null && t.margin < 0 ? "negative" : "default"}
           />
         )}
       </section>
+      {financials && <OrderFreightForm key={o.id} orderId={o.id} cost={o.freightCost} />}
       <Card className="table-card order-items">
         <div className="card-head">
           <div>

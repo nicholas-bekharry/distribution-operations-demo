@@ -46,6 +46,7 @@ export type Order = {
   customerId: string;
   date: string;
   status: "Paid" | "Pending" | "Overdue";
+  freightCost: number | null;
   items: OrderItem[];
 };
 export type Customer = {

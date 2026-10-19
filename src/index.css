@@ -3768,3 +3768,56 @@ td small {
   .legal-document { width: min(100% - 32px, 920px); padding-top: 42px; }
   .legal-title { margin-bottom: 38px; }
 }
+
+/* Freight cost controls */
+.freight-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.freight-card-copy { max-width: 560px; }
+.freight-card-copy h2 { margin: 0 0 5px; font-size: 17px; }
+.freight-card-copy p, .freight-message { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.freight-field { display: block; width: 250px; max-width: 100%; }
+.freight-field label small { color: var(--muted); font-size: 12px; font-weight: 400; line-height: 1.4; }
+.order-freight-card {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(320px, 1.25fr);
+  align-items: center;
+  gap: 18px 28px;
+  padding: 22px 24px;
+  margin-bottom: 16px;
+}
+.order-freight-copy h2 { margin: 0 0 6px; font-size: 17px; }
+.order-freight-copy p { margin: 0; max-width: 420px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.order-freight-saved {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 13px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface2);
+}
+.order-freight-saved > div { display: flex; flex-direction: column; gap: 3px; }
+.order-freight-saved span { color: var(--muted); font-size: 12px; }
+.order-freight-saved strong { font-size: 22px; font-variant-numeric: tabular-nums; }
+.order-freight-form { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 10px 14px; }
+.order-freight-actions { display: flex; gap: 8px; margin-top: 21px; }
+.order-freight-card .freight-message { grid-column: 1 / -1; }
+@media (max-width: 850px) {
+  .order-freight-card { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .freight-card { flex-direction: column; gap: 16px; }
+  .freight-field { width: 100%; }
+}
+@media (max-width: 520px) {
+  .order-freight-card { padding: 18px; }
+  .order-freight-form .freight-field { width: 100%; }
+  .order-freight-actions { margin-top: 0; }
+}

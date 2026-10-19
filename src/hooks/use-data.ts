@@ -37,18 +37,21 @@ async function fetchInventory(): Promise<InventoryLot[]> {
 }
 
 async function fetchOrders(role: UserRole): Promise<Order[]> {
-  const [orderResult, itemResult, fifoResult, dropshipResult] = await Promise.all([
+  const [orderResult, itemResult, fifoResult, dropshipResult, freightResult] = await Promise.all([
     db().from('orders').select('*').is('deleted_at', null).order('ordered_at', { ascending: false }),
     db().from('order_items').select('*'),
     role === 'admin' ? db().from('fifo_consumptions').select('*') : db().rpc('get_fifo_allocated_quantities'),
     role === 'admin' ? db().from('order_item_dropships').select('*') : Promise.resolve({ data: [], error: null }),
+    role === 'admin' ? db().from('order_freight').select('*') : Promise.resolve({ data: [], error: null }),
   ])
   if (orderResult.error) throw orderResult.error
   if (itemResult.error) throw itemResult.error
   if (fifoResult.error) throw fifoResult.error
   if (dropshipResult.error) throw dropshipResult.error
+  if (freightResult.error) throw freightResult.error
   return orderResult.data.map((row) => ({
     id: row.id, number: row.number, customerId: row.customer_id, date: row.ordered_at, status: row.status,
+    freightCost: freightResult.data.find((entry) => entry.order_id === row.id)?.cost ?? null,
     items: itemResult.data.filter((item) => item.order_id === row.id).map((item) => ({
       id: item.id,
       productId: item.product_id,
@@ -290,5 +293,18 @@ export function useSaveCustomerNotes(customerId: string) {
       return action
     },
     onSuccess: () => client.invalidateQueries({ queryKey: ['customer-notes', customerId] }),
+  })
+}
+
+export function useSaveOrderFreight() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ orderId, cost }: { orderId: string; cost: number | null }) => {
+      const result = cost === null
+        ? await db().from('order_freight').delete().eq('order_id', orderId)
+        : await db().from('order_freight').upsert({ order_id: orderId, cost })
+      if (result.error) throw result.error
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['orders'] }),
   })
 }
