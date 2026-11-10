@@ -865,13 +865,47 @@ main {
   font-size: calc(11px * 1.18);
   color: var(--muted);
 }
+.chart-card {
+  min-width: 0;
+}
+.chart-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 2px 0 18px;
+}
+.chart-unit {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .02em;
+}
+.chart-plot {
+  height: 300px;
+  border-radius: 10px;
+  background: var(--surface2);
+  padding: 4px 0 0;
+}
+.chart-tooltip {
+  font-variant-numeric: tabular-nums;
+}
+.chart-period {
+  margin: 12px 16px 0 68px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
 .chart-legend {
   display: flex;
   gap: 15px;
   justify-content: flex-end;
   font-size: calc(10px * 1.18);
   color: var(--muted);
-  margin-top: -7px;
+  margin: 0;
 }
 @media (max-width: 760px) {
   .chart-filters {
@@ -889,13 +923,13 @@ main {
   gap: 5px;
 }
 .chart-legend i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4f46e5;
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  background: var(--primary);
 }
 .chart-legend i.profit-dot {
-  background: #10b981;
+  background: var(--green);
 }
 .recharts-cartesian-axis-tick-value {
   fill: var(--muted);
@@ -3821,3 +3855,81 @@ td small {
   .order-freight-form .freight-field { width: 100%; }
   .order-freight-actions { margin-top: 0; }
 }
+
+.inventory-reports .table-toolbar { align-items: end; flex-wrap: wrap; }
+.inventory-reports .table-toolbar > label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; }
+.inventory-report-notes { padding: 0 24px 16px; color: var(--muted, #657084); font-size: 12px; line-height: 1.5; }
+.inventory-report-notes p { margin: 5px 0; }
+.inventory-report-notes [role="alert"] { color: #b42318; }
+.inventory-reports th { white-space: nowrap; }
+
+.orders-page-size, .orders-pagination-controls { display: flex; align-items: center; gap: 10px; }
+.orders-page-size select { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
+.orders-pagination-controls { flex-wrap: wrap; }
+.orders-pagination-controls > span { white-space: nowrap; }
+.orders-pagination > div { flex-wrap: wrap; }
+
+/* Freight report: scoped controls keep the layout independent of Orders filters. */
+.freight-report { scroll-margin-top: 24px; }
+.freight-report > .card-head { align-items: flex-start; flex-direction: row; gap: 16px; padding: 24px 24px 12px; }
+.freight-report .card-head h2 { margin-bottom: 6px; font-size: 19px; }
+.freight-report .card-head p { max-width: 660px; font-size: 13px; line-height: 1.6; }
+.freight-report-currency { flex-shrink: 0; padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); background: var(--surface2); font-size: 11px; font-weight: 700; letter-spacing: .04em; }
+.freight-report-scope { padding: 0 24px 20px; color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.freight-report-scope p { margin: 4px 0 0; }
+.freight-report-scope [role="alert"] { color: var(--red); }
+.freight-report-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 24px 20px; }
+.freight-report-metrics .metric { min-width: 0; min-height: 134px; padding: 18px; background: var(--surface2); box-shadow: none; }
+.freight-report-metrics .metric:first-child { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 20%, var(--border)); }
+.freight-report-metrics .metric:first-child .metric-value { color: var(--primary); }
+.freight-report-metrics .metric-value { font-size: clamp(24px, 2.5vw, 32px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.2; }
+.freight-report-metrics .metric-label { font-size: 12px; font-weight: 600; }
+.freight-report-metrics .metric-footer { font-size: 12px; line-height: 1.5; }
+.freight-report-followup { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; margin: 0 24px 24px; padding: 14px 16px; border: 1px solid color-mix(in srgb, var(--amber) 25%, var(--border)); border-left: 3px solid var(--amber); border-radius: 8px; background: var(--amber-soft); }
+.freight-report-followup p { flex: 1 1 280px; margin: 0; font-size: 13px; line-height: 1.6; }
+.freight-report-followup strong { display: block; color: var(--amber); }
+.freight-report-followup .button { font-size: 12px; min-height: 36px; }
+.freight-report-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; padding: 18px 24px; border-top: 1px solid var(--border); }
+.freight-report-views { display: flex; gap: 4px; padding: 4px; max-width: 100%; border: 1px solid var(--border); border-radius: 9px; background: var(--surface2); }
+.freight-report-views .button { min-height: 34px; padding: 7px 13px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; line-height: 1.3; box-shadow: none; }
+.freight-report-views .button[aria-pressed="true"] { border-color: var(--border); background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.freight-report-views .button:hover { color: var(--text); background: var(--surface); filter: none; }
+.freight-report-controls > label { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.freight-report-controls select { min-height: 38px; min-width: 156px; max-width: 100%; margin: 0; padding: 8px 30px 8px 12px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.freight-report :is(button, select, summary):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.freight-report-table-help { margin: 0; padding: 0 24px 16px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.freight-report table { min-width: 560px; }
+.freight-report th, .freight-report td { padding: 13px 20px; }
+.freight-report th:first-child, .freight-report td:first-child { padding-left: 24px; }
+.freight-report th:last-child, .freight-report td:last-child { padding-right: 24px; }
+.freight-report th { font-size: 11px; }
+.freight-report td { font-size: 13px; }
+.freight-report td.num { font-variant-numeric: tabular-nums; }
+.freight-report-missing { display: inline-block; padding: 4px 8px; border-radius: 5px; color: var(--amber); background: var(--amber-soft); font-size: 11px; font-weight: 600; }
+.freight-report .table-pagination { padding: 12px 24px; background: var(--surface2); font-size: 12px; line-height: 1.6; }
+.freight-report-downloads { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 24px; border-top: 1px solid var(--border); }
+.freight-report-downloads > div { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
+.freight-report-downloads .button { min-height: 38px; max-width: 100%; padding: 8px 12px; font-size: 13px; line-height: 1.4; }
+.freight-report-downloads p, .freight-report-details p { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.freight-report-details { margin: 0 24px 24px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface2); }
+.freight-report-details summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); }
+.freight-report-details[open] summary { color: var(--text); }
+@media (max-width: 700px) {
+  .freight-report > .card-head { padding: 20px 16px 10px; }
+  .freight-report-scope { padding: 0 16px 16px; }
+  .freight-report-metrics { grid-template-columns: 1fr; padding: 0 16px 16px; gap: 10px; }
+  .freight-report-metrics .metric { min-height: auto; padding: 16px; }
+  .freight-report-followup { margin: 0 16px 20px; }
+  .freight-report-followup .button { width: 100%; white-space: normal; padding-block: 8px; }
+  .freight-report-controls { padding: 16px; }
+  .freight-report-views { width: 100%; }
+  .freight-report-views .button { flex: 1; min-width: 0; padding-inline: 8px; font-size: 12px; }
+  .freight-report-controls > label { width: 100%; justify-content: space-between; }
+  .freight-report-controls select { flex: 1; max-width: 240px; }
+  .freight-report-table-help { padding: 0 16px 16px; }
+  .freight-report-downloads { grid-template-columns: 1fr; padding: 16px; gap: 10px; }
+  .freight-report-details { margin: 0 16px 20px; }
+  .freight-report .table-pagination { padding-inline: 16px; }
+}
+
+.customer-managed-note { font-size: 12px; line-height: 1.6; color: var(--muted); }

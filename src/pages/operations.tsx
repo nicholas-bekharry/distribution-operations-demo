@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -23,61 +23,32 @@ import {
   Badge,
   Button,
   Card,
-  Margin,
   Metric,
   PageHeader,
   Spinner,
+  ErrorState,
 } from "../components/ui";
-import { useAddInventoryPurchases, useDeleteInventoryLot, useFiscalYearStart, useInventory, useOrders, useProducts, useUpdateInventoryLot } from "../hooks/use-data";
+import { useAddInventoryPurchases, useCustomers, useDeleteInventoryLot, useFiscalYearStart, useInventory, useOrders, useProducts, useUpdateInventoryLot } from "../hooks/use-data";
 import type { InventoryLot, Product } from "../types";
-import { addMoney, date, itemTotals, money, multiplyMoney, roundMoney, torontoDate } from "../utils/format";
+import { addMoney, date, itemTotals, money, multiplyMoney, roundMoney } from "../utils/format";
+import { downloadCsv } from "../utils/csv";
 import { useAuth } from "../auth";
+import { InventoryReports } from "../components/InventoryReports";
 
-type CsvValue = string | number;
 const INVENTORY_PAGE_SIZE = 20;
-const PROFITABILITY_PAGE_SIZE = 20;
 const PRODUCT_SALES_PAGE_SIZE = 5;
 const INVENTORY_PURCHASE_PAGE_SIZE = 5;
-
-type ProfitabilityDateRange = "reporting" | "90" | "ytd" | "all";
-
-const subtractDays = (value: string, days: number) => {
-  const result = new Date(`${value}T00:00:00`);
-  result.setDate(result.getDate() - days);
-  return result.toISOString().slice(0, 10);
-};
-
-const orderDateKey = (value: string) => {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "" : torontoDate(parsed);
-};
 
 const numericValue = (value: string) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-function downloadCsv(filename: string, headers: string[], rows: CsvValue[][]) {
-  const escapeCell = (value: CsvValue) => {
-    const raw = String(value);
-    const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
-    return `"${safe.replaceAll('"', '""')}"`;
-  };
-  const csv = [headers, ...rows].map((row) => row.map(escapeCell).join(",")).join("\r\n");
-  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 export function InventoryPage() {
   const { role, can } = useAuth();
   const financials = can("view_financials");
-  const { data: products, isLoading } = useProducts(),
-    { data: inventory = [] } = useInventory(),
+  const { data: products, isLoading, isError: productsError } = useProducts(),
+    { data: inventory = [], isLoading: inventoryLoading, isError: inventoryError } = useInventory(),
     [q, setQ] = useState(""),
     [stock, setStock] = useState("All"),
     [description, setDescription] = useState(""),
@@ -89,7 +60,8 @@ export function InventoryPage() {
     [purchasePage, setPurchasePage] = useState(1),
     [editing, setEditing] = useState<InventoryLot | null>(null),
     [historyProduct, setHistoryProduct] = useState<Product | null>(null);
-  if (isLoading) return <Spinner />;
+  if (isLoading || inventoryLoading) return <Spinner />;
+  if (productsError || inventoryError) return <ErrorState />;
   const activeInventory = inventory.filter((lot) => lot.active && !lot.qboPurchaseId);
   const suppliers = Array.from(new Set(activeInventory.map((lot) => lot.supplier).filter(Boolean))).sort();
   const filteredInventory = activeInventory.filter((lot) =>
@@ -231,8 +203,12 @@ export function InventoryPage() {
               {paginatedRows.map((p) => (
                 <tr key={p.id}>
                   <td>
-                    <b>{p.name}</b>
-                    <small>{p.sku}</small>
+                    {can("view_sales") ? (
+                      <Link to="/products" search={{ productId: p.id }}>
+                        <b>{p.name}</b>
+                        <small>{p.sku}</small>
+                      </Link>
+                    ) : <><b>{p.name}</b><small>{p.sku}</small></>}
                   </td>
                   <td className="muted"><span className="inventory-description" title={p.description || "No description provided."}>{p.description || "No description provided."}</span></td>
                   <td>
@@ -278,6 +254,12 @@ export function InventoryPage() {
           </div>
         </div>
       </Card>
+      <InventoryReports
+        products={sortedRows}
+        lots={filteredInventory}
+        financials={financials}
+        scope={`Search: ${q || "Any"} · Stock: ${stock} · Description: ${description || "Any"} · Supplier: ${supplier} · Purchase lots: ${lotStatus}`}
+      />
       {role !== "sales" && (
         <Card className="table-card purchase-history inventory-purchase-history">
           <div className="card-head">
@@ -301,7 +283,11 @@ export function InventoryPage() {
                 const product = products?.find((item) => item.id === lot.productId)
                 return <tr key={lot.id}>
                   <td>{date(lot.purchasedAt, true)}</td>
-                  <td><b>{product?.name || "Unknown product"}</b><small>{product?.sku}</small></td>
+                  <td>{product && can("view_sales") ? (
+                    <Link to="/products" search={{ productId: product.id }}>
+                      <b>{product.name}</b><small>{product.sku}</small>
+                    </Link>
+                  ) : <><b>{product?.name || "Unknown product"}</b><small>{product?.sku}</small></>}</td>
                   <td className="muted"><span className="inventory-description" title={product?.description || "No description provided."}>{product?.description || "No description provided."}</span></td>
                   <td>{lot.supplier}</td>
                   <td className="num">{lot.originalQuantity}</td>
@@ -467,238 +453,7 @@ function PriceHistoryDialog({ product, lots, onClose }: { product: Product; lots
   </div>
 }
 
-export function ProfitabilityPage() {
-  const { data: products = [], isLoading } = useProducts(),
-    { data: orders = [] } = useOrders(),
-    [q, setQ] = useState(""),
-    [sort, setSort] = useState("profit"),
-    [dateRange, setDateRange] = useState<ProfitabilityDateRange>("reporting"),
-    [profitFilter, setProfitFilter] = useState("all"),
-    [marginFilter, setMarginFilter] = useState("all"),
-    [showFilters, setShowFilters] = useState(false),
-    [profitabilityPage, setProfitabilityPage] = useState(1);
-  const { data: fiscalYearStart } = useFiscalYearStart();
-  const reportingStart = fiscalYearStart || "2026-08-17";
-  const today = torontoDate();
-  const rangeStart = dateRange === "reporting"
-    ? reportingStart
-    : dateRange === "90"
-      ? subtractDays(today, 90)
-      : dateRange === "ytd"
-        ? `${today.slice(0, 4)}-01-01`
-        : null;
-  const reportingOrders = useMemo(
-    () => orders.filter((order) => {
-      const orderDate = orderDateKey(order.date);
-      const startsInRange = !rangeStart || orderDate >= rangeStart;
-      const endsToday = dateRange === "reporting" || dateRange === "all" || orderDate <= today;
-      return startsInRange && endsToday;
-    }),
-    [orders, rangeStart, dateRange, today],
-  );
-  const rows = useMemo(
-    () =>
-      products
-        .map((p) => {
-          const items = reportingOrders
-              .flatMap((o) => o.items)
-              .filter((i) => i.productId === p.id),
-            totals = items.reduce((sum, item) => {
-              const current = itemTotals(item);
-              return {
-                units: sum.units + current.quantity,
-                revenue: addMoney(sum.revenue, current.revenue),
-                cost: addMoney(sum.cost, current.cost),
-              };
-            }, { units: 0, revenue: 0, cost: 0 }),
-            { units, revenue, cost } = totals;
-          return {
-            p,
-            units,
-            revenue,
-            cost,
-            profit: roundMoney(revenue - cost),
-            margin: revenue ? ((revenue - cost) / revenue) * 100 : 0,
-          };
-        })
-        .filter((x) => {
-          const query = q.trim().toLowerCase();
-          const matchesSearch = !query || x.p.name.toLowerCase().includes(query) || x.p.sku.toLowerCase().includes(query);
-          const matchesProfit = profitFilter === "all"
-            || (profitFilter === "profitable" && x.profit > 0)
-            || (profitFilter === "loss" && x.profit < 0)
-            || (profitFilter === "no-sales" && x.units === 0);
-          const matchesMargin = marginFilter === "all"
-            || (marginFilter === "under30" && x.margin < 30)
-            || (marginFilter === "30to50" && x.margin >= 30 && x.margin < 50)
-            || (marginFilter === "50plus" && x.margin >= 50);
-          return matchesSearch && matchesProfit && matchesMargin;
-        })
-        .sort((a, b) =>
-          sort === "margin"
-            ? b.margin - a.margin
-            : sort === "revenue"
-              ? b.revenue - a.revenue
-              : b.profit - a.profit,
-        ),
-    [products, reportingOrders, q, sort, profitFilter, marginFilter],
-  );
-  if (isLoading) return <Spinner />;
-  const profitabilityPageCount = Math.max(1, Math.ceil(rows.length / PROFITABILITY_PAGE_SIZE));
-  const currentProfitabilityPage = Math.min(profitabilityPage, profitabilityPageCount);
-  const paginatedProfitabilityRows = rows.slice(
-    (currentProfitabilityPage - 1) * PROFITABILITY_PAGE_SIZE,
-    currentProfitabilityPage * PROFITABILITY_PAGE_SIZE,
-  );
-  const total = rows.reduce(
-    (a, r) => ({ revenue: addMoney(a.revenue, r.revenue), cost: addMoney(a.cost, r.cost) }),
-    { revenue: 0, cost: 0 },
-  );
-  const hasFilters = Boolean(q.trim()) || dateRange !== "reporting" || profitFilter !== "all" || marginFilter !== "all";
-  const clearFilters = () => {
-    setQ("");
-    setDateRange("reporting");
-    setProfitFilter("all");
-    setMarginFilter("all");
-    setProfitabilityPage(1);
-  };
-  const exportProfitability = () => {
-    const periodLabel = rangeStart || "all-time";
-    downloadCsv(
-      `product-profitability-${periodLabel}.csv`,
-      ["Product", "Description", "SKU", "Units sold", "Revenue", "Order cost", "Profit", "Margin"],
-      rows.map((row) => [
-        row.p.name,
-        row.p.description,
-        row.p.sku,
-        row.units,
-        row.revenue.toFixed(2),
-        row.cost.toFixed(2),
-        row.profit.toFixed(2),
-        `${row.margin.toFixed(2)}%`,
-      ]),
-    );
-  };
-  return (
-    <div className="page">
-      <PageHeader
-        eyebrow="Analytics"
-        title="Product profitability"
-        description={`Revenue and fulfillment profitability from ${rangeStart || "all available dates"}.`}
-        action={<Button className="outline" onClick={exportProfitability}>Export CSV</Button>}
-      />
-      <section className="metrics three">
-        <Metric label="Product revenue" value={money(total.revenue)} />
-        <Metric label="Order cost" value={money(total.cost)} />
-        <Metric
-          label="Gross profit"
-          value={money(total.revenue - total.cost)}
-          intent={total.revenue - total.cost < 0 ? "negative" : "positive"}
-          footer={`${total.revenue ? (((total.revenue - total.cost) / total.revenue) * 100).toFixed(1) : 0}% blended margin`}
-        />
-      </section>
-      <Card className="table-card">
-        <div className="table-toolbar">
-          <label className="input-search">
-            <Search />
-            <input
-              aria-label="Search products by name or SKU"
-              placeholder="Search name or SKU…"
-              value={q}
-              onChange={(e) => { setQ(e.target.value); setProfitabilityPage(1); }}
-            />
-          </label>
-          <select aria-label="Date range" value={dateRange} onChange={(e) => { setDateRange(e.target.value as ProfitabilityDateRange); setProfitabilityPage(1); }}>
-            <option value="reporting">Reporting period</option>
-            <option value="90">Last 90 days</option>
-            <option value="ytd">Year to date</option>
-            <option value="all">All time</option>
-          </select>
-          <select value={sort} onChange={(e) => { setSort(e.target.value); setProfitabilityPage(1); }}>
-            <option value="profit">Sort: Highest profit</option>
-            <option value="margin">Sort: Highest margin</option>
-            <option value="revenue">Sort: Revenue</option>
-          </select>
-          <Button className="outline compact filter-toggle" aria-expanded={showFilters} onClick={() => setShowFilters((visible) => !visible)}>
-            <Filter /> {showFilters ? "Hide filters" : "More filters"}
-          </Button>
-        </div>
-        {showFilters && <div className="table-filter-summary profitability-filters" role="region" aria-label="Profitability filters">
-          <label>Profit status
-            <select value={profitFilter} onChange={(e) => { setProfitFilter(e.target.value); setProfitabilityPage(1); }}>
-              <option value="all">All products</option>
-              <option value="profitable">Profitable</option>
-              <option value="loss">Loss-making</option>
-              <option value="no-sales">No sales</option>
-            </select>
-          </label>
-          <label>Gross margin
-            <select value={marginFilter} onChange={(e) => { setMarginFilter(e.target.value); setProfitabilityPage(1); }}>
-              <option value="all">Any margin</option>
-              <option value="under30">Under 30%</option>
-              <option value="30to50">30%–49.9%</option>
-              <option value="50plus">50% or higher</option>
-            </select>
-          </label>
-          <span className="table-filter-count">Showing {rows.length} of {products.length} products</span>
-          {hasFilters && <Button className="text-button" onClick={clearFilters}>Clear filters</Button>}
-        </div>}
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>Product</th>
-                <th className="num">Units sold</th>
-                <th className="num">Revenue</th>
-                <th className="num">Order cost</th>
-                <th className="num">Profit</th>
-                <th className="num">Margin</th>
-                <th>Profit contribution</th>
-              </tr>
-            </thead>
-            <tbody>
-              {paginatedProfitabilityRows.map((r) => (
-                <tr key={r.p.id}>
-                  <td>
-                    <b>{r.p.name}</b>
-                    <small>{r.p.description || "No description"}</small>
-                    <small>{r.p.sku}</small>
-                  </td>
-                  <td className="num">{r.units}</td>
-                  <td className="num">{money(r.revenue)}</td>
-                  <td className="num">{money(r.cost)}</td>
-                  <td className={`num ${r.profit < 0 ? "loss" : "profit"}`}>{money(r.profit)}</td>
-                  <td className="num">
-                    <Margin value={r.margin} />
-                  </td>
-                  <td>
-                    <div className={`bar ${r.profit < 0 ? "loss-bar" : ""}`}>
-                      <i
-                        style={{
-                          width: `${Math.max(5, (r.profit / (rows[0]?.profit || 1)) * 100)}%`,
-                        }}
-                      />
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="table-pagination">
-          <span>
-            {rows.length ? `${(currentProfitabilityPage - 1) * PROFITABILITY_PAGE_SIZE + 1}–${Math.min(currentProfitabilityPage * PROFITABILITY_PAGE_SIZE, rows.length)} of ${rows.length}` : "0 products"}
-          </span>
-          <div>
-            <Button className="outline compact" disabled={currentProfitabilityPage === 1} onClick={() => setProfitabilityPage((page) => Math.max(1, page - 1))}>Previous</Button>
-            <span>Page {currentProfitabilityPage} of {profitabilityPageCount}</span>
-            <Button className="outline compact" disabled={currentProfitabilityPage === profitabilityPageCount} onClick={() => setProfitabilityPage((page) => Math.min(profitabilityPageCount, page + 1))}>Next</Button>
-          </div>
-        </div>
-      </Card>
-    </div>
-  );
-}
+export { ProfitabilityPage } from "./profitability";
 
 export function QuoteCalculatorPage() {
   const { data: products = [], isLoading } = useProducts();
@@ -943,12 +698,14 @@ export function QuoteCalculatorPage() {
 
 export function ProductsPage() {
   const { can } = useAuth();
+  const { productId: selectedId } = useSearch({ from: "/products" });
+  const navigate = useNavigate({ from: "/products" });
   const financials = can("view_financials");
   const { data: products = [], isLoading } = useProducts();
   const { data: inventory = [] } = useInventory();
   const { data: orders = [], isLoading: ordersLoading } = useOrders();
+  const { data: customers = [], isLoading: customersLoading, isError: customersError } = useCustomers();
   const [query, setQuery] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [salesPage, setSalesPage] = useState(1);
   const normalizedQuery = query.trim().toLowerCase();
   const filteredProducts = products.filter((product) =>
@@ -981,7 +738,7 @@ export function ProductsPage() {
     (currentSalesPage - 1) * PRODUCT_SALES_PAGE_SIZE,
     currentSalesPage * PRODUCT_SALES_PAGE_SIZE,
   );
-  if (isLoading || ordersLoading) return <Spinner />;
+  if (isLoading || ordersLoading || customersLoading) return <Spinner />;
   return (
     <div className="page">
       <PageHeader
@@ -1013,7 +770,7 @@ export function ProductsPage() {
                 aria-pressed={product.id === selectedProduct?.id}
                 key={product.id}
                 onClick={() => {
-                  setSelectedId(product.id);
+                  void navigate({ search: { productId: product.id } });
                   setSalesPage(1);
                 }}
               >
@@ -1092,13 +849,14 @@ export function ProductsPage() {
                 {selectedSales.length ? (
                   <div className="table-scroll">
                     <table>
-                      <thead><tr><th>Date</th><th>Invoice</th><th className="num">Quantity</th><th className="num">Price / unit</th>{financials && <th className="num">Order cost</th>}</tr></thead>
+                      <thead><tr><th>Date</th><th>Invoice</th><th>Company</th><th className="num">Quantity</th><th className="num">Price / unit</th>{financials && <th className="num">Order cost</th>}</tr></thead>
                       <tbody>{visibleSales.map(({ order, item }) => {
                         const totals = itemTotals(item);
                         return (
                           <tr key={`${order.id}-${item.id}`}>
                             <td>{date(order.date, true)}</td>
                             <td><Link to="/orders/$orderId" params={{ orderId: order.id }}>{order.number} <ExternalLink /></Link></td>
+                            <td>{customersError ? "Company unavailable" : customers.find((customer) => customer.id === order.customerId)?.name || "Unknown company"}</td>
                             <td className="num">{item.quantity.toLocaleString()}</td>
                             <td className="num">
                               <b>{money(item.unitPrice, 2)}</b>

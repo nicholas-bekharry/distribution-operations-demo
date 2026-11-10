@@ -22,6 +22,7 @@ import { useOrders, useProducts } from "../hooks/use-data";
 import type { Product } from "../types";
 import { money, torontoDate } from "../utils/format";
 import { useAuth } from "../auth";
+import { PricePerMeterConverter } from "../components/PricePerMeterConverter";
 
 type OrderLine = {
   productId: string;
@@ -729,6 +730,11 @@ export function OrderBuilderPage() {
                               }
                             />
                           </label>
+                          <PricePerMeterConverter
+                            itemName={product.name}
+                            kind="cost"
+                            onApply={(unitCost) => updateLine(line.productId, { unitCost })}
+                          />
                         </td>
                         <td>
                           <label className="money-input">
@@ -746,6 +752,10 @@ export function OrderBuilderPage() {
                               }
                             />
                           </label>
+                          <PricePerMeterConverter
+                            itemName={product.name}
+                            onApply={(unitPrice) => updateLine(line.productId, { unitPrice })}
+                          />
                         </td>
                         <td>
                           <input
@@ -934,6 +944,15 @@ export function OrderBuilderPage() {
                   </span>
                 </label>
               </div>
+              <PricePerMeterConverter
+                itemName={customName || "custom item"}
+                kind="cost"
+                onApply={(cost) => setCustomCost(cost.toFixed(2))}
+              />
+              <PricePerMeterConverter
+                itemName={customName || "custom item"}
+                onApply={(price) => setCustomPrice(price.toFixed(2))}
+              />
               <div className="builder-custom-actions">
                 <Button type="button" className="outline" onClick={() => setCustomItemOpen(false)}>
                   Cancel
@@ -1071,6 +1090,19 @@ export function OrderBuilderPage() {
                       <X />
                     </button>
                   </div>
+                  <PricePerMeterConverter
+                    itemName={item.name || `row ${index + 1}`}
+                    kind="cost"
+                    onApply={(cost) => setBatchItems((current) => current.map((row) =>
+                      row.id === item.id ? { ...row, cost: cost.toFixed(2) } : row,
+                    ))}
+                  />
+                  <PricePerMeterConverter
+                    itemName={item.name || `row ${index + 1}`}
+                    onApply={(price) => setBatchItems((current) => current.map((row) =>
+                      row.id === item.id ? { ...row, price: price.toFixed(2) } : row,
+                    ))}
+                  />
                 </div>
               ))}
               <div className="builder-custom-actions">

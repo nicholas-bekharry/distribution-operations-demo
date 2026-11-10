@@ -1,9 +1,10 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, useParams } from "@tanstack/react-router";
 import {
-  Area,
-  AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -18,9 +19,7 @@ import {
   Download,
   ExternalLink,
   FileText,
-  Filter,
   MoreHorizontal,
-  Plus,
   Search,
   Trash2,
   TrendingUp,
@@ -39,16 +38,12 @@ import {
 } from "../components/ui";
 import {
   useCustomerNotes,
-  useAddCalendarEvent,
-  useCalendarEvents,
   useCustomers,
-  useDeleteCalendarEvent,
   useOrders,
   useProducts,
   useSaveCustomerNotes,
   useSetOrderItemDropship,
   useSaveOrderFreight,
-  useUpdateCalendarEvent,
   useFiscalYearStart,
 } from "../hooks/use-data";
 import {
@@ -61,6 +56,12 @@ import {
   orderTotals,
   torontoDate,
 } from "../utils/format";
+import { downloadCsv } from "../utils/csv";
+import { downloadOrdersReportHtml } from "../utils/orders-report";
+import { DashboardCalendar } from "../components/Calendar";
+import { FreightReport } from "../components/FreightReport";
+import { PricePerMeterConverter } from "../components/PricePerMeterConverter";
+import { freightOrderDate } from "../utils/freight-report";
 import { useAuth } from "../auth";
 
 export function DashboardPage() {
@@ -172,6 +173,12 @@ export function DashboardPage() {
             { revenue: 0, profit: 0 },
           );
           return {
+            axisLabel: String(day.getDate()),
+            fullLabel: day.toLocaleDateString("en-CA", {
+              month: "long",
+              day: "numeric",
+              year: "numeric",
+            }),
             m: day.toLocaleDateString("en-CA", {
               month: "short",
               day: "numeric",
@@ -205,6 +212,14 @@ export function DashboardPage() {
             { revenue: 0, profit: 0 },
           );
           return {
+            axisLabel: month.toLocaleDateString("en-CA", {
+              month: "short",
+              ...(range === "all" ? { year: "2-digit" as const } : {}),
+            }),
+            fullLabel: month.toLocaleDateString("en-CA", {
+              month: "long",
+              year: "numeric",
+            }),
             // All-time ranges can contain the same month in multiple years.
             // Include the year so those buckets cannot be mistaken for one
             // another in the chart and tooltip.
@@ -218,6 +233,25 @@ export function DashboardPage() {
             profit: monthTotals.profit,
           };
         });
+  const dailyChart = range === "month" || range === "last-month";
+  const chartPeriodStart = rangeStart.toLocaleDateString("en-CA", {
+    month: "long",
+    year: "numeric",
+  });
+  const chartPeriodEnd = new Date(
+    rangeStart.getFullYear(),
+    rangeStart.getMonth() + months - 1,
+    1,
+  ).toLocaleDateString("en-CA", { month: "long", year: "numeric" });
+  const chartPeriod = dailyChart || chartPeriodStart === chartPeriodEnd
+    ? chartPeriodStart
+    : `${chartPeriodStart} – ${chartPeriodEnd}`;
+  const dailyTicks = chartData
+    .filter((_, index) =>
+      index === 0 || index === chartData.length - 1 ||
+      ((index + 1) % 5 === 0 && chartData.length - 1 - index >= 3),
+    )
+    .map((entry) => entry.m);
   const chartValues = chartData.flatMap(({ revenue, profit }) => [
     revenue,
     profit,
@@ -236,9 +270,9 @@ export function DashboardPage() {
         title={`Welcome, ${firstName}`}
         description="Live performance from your connected business data."
         action={
-          <Button className="outline">
-            <Download /> Export report
-          </Button>
+          <Link className="button outline" to="/orders">
+            <Download /> Order reports
+          </Link>
         }
       />
       <div className="dashboard-filters chart-filters">
@@ -336,58 +370,91 @@ export function DashboardPage() {
               <p>Revenue and gross profit for the selected period</p>
             </div>
           </div>
-          <div className="chart-legend">
-            <span>
-              <i className="revenue" />
-              Revenue
+          <div className="chart-toolbar">
+            <span className="chart-unit">
+              {range === "month" || range === "last-month" ? "Daily" : "Monthly"} totals · CAD
             </span>
-            <span>
-              <i className="profit-dot" />
-              Gross profit
-            </span>
+            <div className="chart-legend" aria-label="Chart legend">
+              <span>
+                <i className="revenue" />
+                Revenue
+              </span>
+              <span>
+                <i className="profit-dot" />
+                Gross profit
+              </span>
+            </div>
           </div>
-          <ResponsiveContainer width="100%" height={275}>
-            <AreaChart
-              data={chartData}
-              margin={{ left: 0, right: 10, top: 8, bottom: 0 }}
-            >
-              <defs>
-                <linearGradient id="rev" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#4f46e5" stopOpacity=".22" />
-                  <stop offset="100%" stopColor="#4f46e5" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke="var(--border)"
-              />
-              <XAxis dataKey="m" axisLine={false} tickLine={false} />
-              <YAxis
-                axisLine={false}
-                tickLine={false}
-                width={68}
-                domain={chartDomain}
-                tickCount={5}
-                tickFormatter={(value) => compactMoney(Number(value))}
-              />
-              <Tooltip formatter={(value) => [money(Number(value))]} />
-              <Area
-                type="monotone"
-                dataKey="revenue"
-                stroke="#4f46e5"
-                strokeWidth={2}
-                fill="url(#rev)"
-              />
-              <Area
-                type="monotone"
-                dataKey="profit"
-                stroke="#10b981"
-                strokeWidth={2}
-                fill="transparent"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+          <div className="chart-plot">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={chartData}
+                maxBarSize={28}
+                barGap={4}
+                barCategoryGap="24%"
+                margin={{ left: 0, right: 16, top: 20, bottom: 8 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="2 6"
+                  vertical={false}
+                  stroke="var(--border)"
+                />
+                <XAxis
+                  dataKey="m"
+                  axisLine={{ stroke: "var(--border)" }}
+                  tickLine={{ stroke: "var(--border)" }}
+                  tickSize={4}
+                  tickMargin={10}
+                  minTickGap={dailyChart ? 16 : 24}
+                  interval="preserveStartEnd"
+                  ticks={dailyChart ? dailyTicks : undefined}
+                  tickFormatter={(value) =>
+                    chartData.find((entry) => entry.m === value)?.axisLabel ?? value
+                  }
+                  height={38}
+                />
+                <YAxis
+                  axisLine={false}
+                  tickLine={false}
+                  width={68}
+                  tickMargin={10}
+                  domain={chartDomain}
+                  tickCount={5}
+                  tickFormatter={(value) => compactMoney(Number(value))}
+                />
+                <ReferenceLine y={0} stroke="var(--border)" />
+                <Tooltip
+                  formatter={(value) => money(Number(value))}
+                  labelFormatter={(label, payload) => payload[0]?.payload.fullLabel ?? label}
+                  cursor={{ fill: "var(--primary)", fillOpacity: 0.06, radius: 6 }}
+                  wrapperClassName="chart-tooltip"
+                  contentStyle={{
+                    background: "var(--surface)",
+                    border: "1px solid var(--border)",
+                    borderRadius: 12,
+                    padding: "12px 16px",
+                    boxShadow: "0 8px 24px rgb(0 0 0 / 10%)",
+                  }}
+                  labelStyle={{ color: "var(--text)", fontWeight: 600, marginBottom: 6 }}
+                  itemStyle={{ padding: "3px 0", fontSize: 12 }}
+                  separator=": "
+                />
+                <Bar
+                  dataKey="revenue"
+                  name="Revenue"
+                  fill="var(--primary)"
+                  radius={3}
+                />
+                <Bar
+                  dataKey="profit"
+                  name="Gross profit"
+                  fill="var(--green)"
+                  radius={3}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="chart-period">{chartPeriod}</div>
         </Card>
         <DashboardCalendar />
       </section>
@@ -414,353 +481,16 @@ function compactMoney(value: number) {
   return money(value, 0);
 }
 
-function localDateTimeValue(date: Date) {
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
-
 export function CalendarPage() {
   return (
     <div className="page calendar-page">
       <PageHeader
         eyebrow="Schedule"
         title="Calendar"
-        description="Manage your meetings, deadlines, and reminders."
+        description="Plan your meetings and deadlines. Select a day to see its agenda."
       />
-      <DashboardCalendar />
+      <DashboardCalendar expanded />
     </div>
-  );
-}
-
-function DashboardCalendar() {
-  const { data: events = [] } = useCalendarEvents();
-  const addEvent = useAddCalendarEvent();
-  const deleteEvent = useDeleteCalendarEvent();
-  const updateEvent = useUpdateCalendarEvent();
-  const today = useMemo(() => new Date(), []);
-  const [month, setMonth] = useState(
-    () => new Date(today.getFullYear(), today.getMonth(), 1),
-  );
-  const [selected, setSelected] = useState(
-    () => new Date(today.getFullYear(), today.getMonth(), today.getDate()),
-  );
-  const [adding, setAdding] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [kind, setKind] = useState<"meeting" | "deadline">("meeting");
-  const [startsAt, setStartsAt] = useState(() => localDateTimeValue(today));
-  const [notes, setNotes] = useState("");
-  const [notifyBefore, setNotifyBefore] = useState("15");
-  const monthKey = (value: Date) =>
-    `${value.getFullYear()}-${value.getMonth()}-${value.getDate()}`;
-  const selectedEvents = events.filter(
-    (event) => monthKey(new Date(event.startsAt)) === monthKey(selected),
-  );
-  const firstDay = new Date(month.getFullYear(), month.getMonth(), 1).getDay();
-  const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
-  const cells = Array.from({ length: firstDay + days }, (_, index) =>
-    index < firstDay ? null : index - firstDay + 1,
-  );
-  const openAdd = (day = selected) => {
-    setSelected(day);
-    const initial = new Date(day);
-    initial.setHours(9, 0, 0, 0);
-    setStartsAt(localDateTimeValue(initial));
-    setTitle("");
-    setKind("meeting");
-    setNotes("");
-    setNotifyBefore("15");
-    setEditingId(null);
-    setAdding(true);
-  };
-  const openEdit = (event: (typeof events)[number]) => {
-    const eventDate = new Date(event.startsAt);
-    setSelected(
-      new Date(
-        eventDate.getFullYear(),
-        eventDate.getMonth(),
-        eventDate.getDate(),
-      ),
-    );
-    setMonth(new Date(eventDate.getFullYear(), eventDate.getMonth(), 1));
-    setTitle(event.title);
-    setKind(event.kind);
-    setStartsAt(localDateTimeValue(eventDate));
-    setNotes(event.notes);
-    setNotifyBefore(
-      event.notifyMinutesBefore === null
-        ? "none"
-        : String(event.notifyMinutesBefore),
-    );
-    setEditingId(event.id);
-    setAdding(true);
-  };
-  return (
-    <>
-      <Card className="alerts-card calendar-card">
-        <div className="card-head calendar-heading">
-          <div>
-            <h2>Calendar</h2>
-            <p>Meetings and deadlines</p>
-          </div>
-          <Button className="small" onClick={() => openAdd()}>
-            <Plus /> Add
-          </Button>
-        </div>
-        <div className="calendar-nav">
-          <Button
-            className="icon-button"
-            aria-label="Previous month"
-            onClick={() =>
-              setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
-            }
-          >
-            <ChevronLeft />
-          </Button>
-          <div className="calendar-period">
-            <select
-              aria-label="Calendar month"
-              value={month.getMonth()}
-              onChange={(event) =>
-                setMonth(
-                  new Date(month.getFullYear(), Number(event.target.value), 1),
-                )
-              }
-            >
-              {Array.from({ length: 12 }, (_, index) => (
-                <option key={index} value={index}>
-                  {new Date(2000, index, 1).toLocaleDateString("en-CA", {
-                    month: "long",
-                  })}
-                </option>
-              ))}
-            </select>
-            <input
-              aria-label="Calendar year"
-              type="number"
-              min="1"
-              max="9999"
-              value={month.getFullYear()}
-              onChange={(event) => {
-                const year = Number(event.target.value);
-                if (year >= 1 && year <= 9999) {
-                  const next = new Date(month);
-                  next.setFullYear(year);
-                  setMonth(next);
-                }
-              }}
-            />
-          </div>
-          <Button
-            className="icon-button"
-            aria-label="Next month"
-            onClick={() =>
-              setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
-            }
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-        <div className="calendar-grid calendar-weekdays">
-          {["S", "M", "T", "W", "T", "F", "S"].map((label, i) => (
-            <span key={`${label}-${i}`}>{label}</span>
-          ))}
-        </div>
-        <div className="calendar-grid">
-          {cells.map((day, index) => {
-            if (!day) return <span key={`blank-${index}`} />;
-            const value = new Date(month.getFullYear(), month.getMonth(), day);
-            const hasEvent = events.some(
-              (event) => monthKey(new Date(event.startsAt)) === monthKey(value),
-            );
-            const isToday = monthKey(value) === monthKey(today);
-            const isSelected = monthKey(value) === monthKey(selected);
-            return (
-              <button
-                key={day}
-                className={`${isToday ? "today" : ""} ${isSelected ? "selected" : ""}`}
-                onClick={() => setSelected(value)}
-                onDoubleClick={() => openAdd(value)}
-              >
-                {day}
-                {hasEvent && <i />}
-              </button>
-            );
-          })}
-        </div>
-        <div className="calendar-agenda">
-          <b>
-            {selected.toLocaleDateString("en-CA", {
-              weekday: "short",
-              month: "short",
-              day: "numeric",
-            })}
-          </b>
-          {selectedEvents.length ? (
-            selectedEvents.map((event) => (
-              <div className={`calendar-event ${event.kind}`} key={event.id}>
-                <div>
-                  <strong>{event.title}</strong>
-                  <small>
-                    {new Date(event.startsAt).toLocaleTimeString("en-CA", {
-                      hour: "numeric",
-                      minute: "2-digit",
-                    })}{" "}
-                    · {event.kind}
-                  </small>
-                </div>
-                <span className="calendar-event-actions">
-                  <Button
-                    className="calendar-action edit"
-                    onClick={() => openEdit(event)}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    className="calendar-action delete"
-                    onClick={() => deleteEvent.mutate(event.id)}
-                  >
-                    Delete
-                  </Button>
-                </span>
-              </div>
-            ))
-          ) : (
-            <p>No events scheduled.</p>
-          )}
-        </div>
-      </Card>
-      {adding && (
-        <div
-          className="modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setAdding(false);
-          }}
-        >
-          <section
-            className="modal-card calendar-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="calendar-event-title"
-          >
-            <div className="modal-head">
-              <div>
-                <h2 id="calendar-event-title">
-                  {editingId ? "Edit event" : "Add to calendar"}
-                </h2>
-                <p>
-                  {editingId
-                    ? "Update the event details or its reminder."
-                    : "Schedule a meeting or deadline and choose when to be reminded."}
-                </p>
-              </div>
-              <Button
-                className="icon-button"
-                aria-label="Close"
-                onClick={() => setAdding(false)}
-              >
-                <X />
-              </Button>
-            </div>
-            <form
-              onSubmit={async (event) => {
-                event.preventDefault();
-                const values = {
-                  title: title.trim(),
-                  kind,
-                  startsAt: new Date(startsAt).toISOString(),
-                  notes: notes.trim(),
-                  notifyMinutesBefore:
-                    notifyBefore === "none" ? null : Number(notifyBefore),
-                };
-                if (editingId)
-                  await updateEvent.mutateAsync({ id: editingId, ...values });
-                else await addEvent.mutateAsync(values);
-                setTitle("");
-                setNotes("");
-                setEditingId(null);
-                setAdding(false);
-              }}
-            >
-              <div className="form-grid">
-                <label className="calendar-title-field">
-                  Title
-                  <input
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Quarterly planning"
-                  />
-                </label>
-                <label>
-                  Type
-                  <select
-                    value={kind}
-                    onChange={(e) =>
-                      setKind(e.target.value as "meeting" | "deadline")
-                    }
-                  >
-                    <option value="meeting">Meeting</option>
-                    <option value="deadline">Deadline</option>
-                  </select>
-                </label>
-                <label>
-                  Date and time
-                  <input
-                    required
-                    type="datetime-local"
-                    value={startsAt}
-                    onChange={(e) => setStartsAt(e.target.value)}
-                  />
-                </label>
-                <label>
-                  Notify me
-                  <select
-                    value={notifyBefore}
-                    onChange={(e) => setNotifyBefore(e.target.value)}
-                  >
-                    <option value="none">No notification</option>
-                    <option value="0">At event time</option>
-                    <option value="15">15 minutes before</option>
-                    <option value="60">1 hour before</option>
-                    <option value="1440">1 day before</option>
-                  </select>
-                </label>
-                <label className="calendar-title-field">
-                  Notes
-                  <textarea
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Optional details"
-                  />
-                </label>
-              </div>
-              {(addEvent.isError || updateEvent.isError) && (
-                <div className="form-error">
-                  Could not save this event. Please try again.
-                </div>
-              )}
-              <div className="form-actions">
-                <Button
-                  type="button"
-                  className="outline"
-                  onClick={() => setAdding(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={addEvent.isPending || updateEvent.isPending}
-                >
-                  {editingId ? "Save changes" : "Save event"}
-                </Button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
-    </>
   );
 }
 
@@ -852,123 +582,17 @@ function OrdersTable({
   );
 }
 
-export function CustomersPage() {
-  const { can } = useAuth();
-  const financials = can("view_financials");
-  const { data: customers, isLoading, isError } = useCustomers(),
-    { data: orders = [] } = useOrders(),
-    [query, setQuery] = useState("");
-  if (isLoading) return <Spinner />;
-  if (isError || !customers) return <ErrorState />;
-  const filtered = customers.filter(
-    (c) =>
-      c.name.toLowerCase().includes(query.toLowerCase()) ||
-      c.location.toLowerCase().includes(query.toLowerCase()),
-  );
-  return (
-    <div className="page">
-      <PageHeader
-        eyebrow="Sales"
-        title="Customers"
-        description="Search companies and understand the value of every relationship."
-        action={<Button>+ Add customer</Button>}
-      />
-      <Card className="search-hero">
-        <div>
-          <h2>Find a customer</h2>
-          <p>Search by company name, location, email, or phone number.</p>
-        </div>
-        <label className="big-search">
-          <Search />
-          <input
-            autoFocus
-            placeholder="Try “ABC Plumbing”"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <kbd>⌘ K</kbd>
-        </label>
-      </Card>
-      <div className="section-head">
-        <div>
-          <h2>{query ? `Search results` : "All customers"}</h2>
-          <p>{filtered.length} companies</p>
-        </div>
-        <Button className="outline">
-          <Filter /> Filter
-        </Button>
-      </div>
-      <div className="customer-grid">
-        {filtered.map((c) => {
-          const co = orders.filter((o) => o.customerId === c.id),
-            totals = co.reduce(
-              (a, o) => {
-                const t = orderTotals(o);
-                return {
-                  r: addMoney(a.r, t.revenue),
-                  p: addMoney(a.p, t.profit),
-                };
-              },
-              { r: 0, p: 0 },
-            );
-          return (
-            <Link
-              to="/customers/$customerId"
-              params={{ customerId: c.id }}
-              key={c.id}
-              className="customer-card card"
-            >
-              <div className="company-mark">
-                {c.name
-                  .split(" ")
-                  .slice(0, 2)
-                  .map((x) => x[0])
-                  .join("")}
-              </div>
-              <div className="company-main">
-                <h3>{c.name}</h3>
-                <p>{c.location}</p>
-              </div>
-              <ChevronRight />
-              <div className="customer-stats">
-                <span>
-                  <small>Orders</small>
-                  <b>{co.length}</b>
-                </span>
-                <span>
-                  <small>Revenue</small>
-                  <b>{money(totals.r)}</b>
-                </span>
-                {financials && (
-                  <span>
-                    <small>Profit</small>
-                    <b className="profit">{money(totals.p)}</b>
-                  </span>
-                )}
-              </div>
-            </Link>
-          );
-        })}
-      </div>
-      {!filtered.length && (
-        <div className="empty">
-          <Search />
-          <b>No customers match “{query}”</b>
-          <span>Try a different company name or location.</span>
-        </div>
-      )}
-    </div>
-  );
-}
+export { CustomersPage } from "./customers";
 
 export function CustomerDetailPage() {
   const { can } = useAuth();
   const financials = can("view_financials");
   const { customerId } = useParams({ from: "/customers/$customerId" }),
-    { data: customers, isLoading } = useCustomers(),
-    { data: orders = [] } = useOrders(),
+    { data: customers, isLoading, isError: customersError } = useCustomers(),
+    { data: orders, isLoading: ordersLoading, isError: ordersError } = useOrders(),
     [tab, setTab] = useState("Orders");
-  if (isLoading) return <Spinner />;
+  if (isLoading || ordersLoading) return <Spinner />;
+  if (customersError || ordersError || !orders) return <ErrorState />;
   const c = customers?.find((x) => x.id === customerId);
   if (!c) return <ErrorState />;
   const co = orders.filter((o) => o.customerId === c.id),
@@ -993,7 +617,7 @@ export function CustomerDetailPage() {
         description={`${c.location} · Customer since ${date(c.since, true)}`}
         action={
           <>
-            <Button className="outline">Edit customer</Button>
+            <span className="customer-managed-note">Customer records are managed in QuickBooks.</span>
             <Button>+ New order</Button>
           </>
         }
@@ -1039,22 +663,20 @@ export function CustomerDetailPage() {
       {tab === "Overview" ? (
         <>
           <div className="details-grid">
-            {financials && (
-              <Card>
+            <Card>
                 <h2>Company information</h2>
                 <dl>
                   <dt>Email</dt>
-                  <dd>{c.email}</dd>
+                  <dd>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : "Not provided"}</dd>
                   <dt>Phone</dt>
-                  <dd>{c.phone}</dd>
+                  <dd>{c.phone ? <a href={`tel:${c.phone.replace(/[^+\d]/g, "")}`}>{c.phone}</a> : "Not provided"}</dd>
                   <dt>Location</dt>
                   <dd>{c.location}</dd>
                   <dt>Customer since</dt>
                   <dd>{date(c.since, true)}</dd>
                 </dl>
               </Card>
-            )}
-            <Card>
+            {financials && <Card>
               <h2>Profitability snapshot</h2>
               <div className="snapshot">
                 <TrendingUp />
@@ -1064,9 +686,9 @@ export function CustomerDetailPage() {
                     : 0}
                   %
                 </b>
-                <span>Lifetime gross margin</span>
+                <span>Lifetime margin after freight</span>
               </div>
-            </Card>
+            </Card>}
           </div>
           <CustomerNotes key={c.id} customerId={c.id} />
         </>
@@ -1403,22 +1025,25 @@ function PurchasedProducts({
 
 export function OrdersPage() {
   const { can } = useAuth();
-  const { data: orders, isLoading } = useOrders(),
-    { data: customers = [] } = useCustomers(),
-    { data: products = [] } = useProducts(),
+  const { data: orders, isLoading: ordersLoading, isError: ordersError } = useOrders(),
+    { data: customers = [], isLoading: customersLoading, isError: customersError } = useCustomers(),
+    { data: products = [], isLoading: productsLoading, isError: productsError } = useProducts(),
     [q, setQ] = useState(""),
     [status, setStatus] = useState("all"),
     [customerQuery, setCustomerQuery] = useState(""),
     [productQuery, setProductQuery] = useState(""),
     [fromDate, setFromDate] = useState(""),
-    [toDate, setToDate] = useState("");
-  if (isLoading) return <Spinner />;
+    [toDate, setToDate] = useState(""),
+    [page, setPage] = useState(1),
+    [pageSize, setPageSize] = useState(25);
+  if (ordersLoading || customersLoading || productsLoading) return <Spinner />;
+  if (ordersError || customersError || productsError || !orders) return <ErrorState />;
   const normalizedQuery = q.trim().toLowerCase();
   const normalizedCustomerQuery = customerQuery.trim().toLowerCase();
   const normalizedProductQuery = productQuery.trim().toLowerCase();
-  const filtered = (orders || []).filter((o) => {
+  const filtered = orders.filter((o) => {
     const customer = customers.find((c) => c.id === o.customerId);
-    const orderDate = o.date.slice(0, 10);
+    const orderDate = freightOrderDate(o.date);
     return (
       (!normalizedQuery ||
         o.number.toLowerCase().includes(normalizedQuery) ||
@@ -1437,6 +1062,10 @@ export function OrdersPage() {
       (!toDate || orderDate <= toDate)
     );
   });
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageStart = (currentPage - 1) * pageSize;
+  const visibleOrders = filtered.slice(pageStart, pageStart + pageSize);
   const hasFilters = Boolean(
     q ||
     status !== "all" ||
@@ -1445,12 +1074,19 @@ export function OrdersPage() {
     fromDate ||
     toDate,
   );
-  const exportOrders = () => {
-    const financials = can("view_financials");
-    const hasFreight = financials && filtered.some((order) => order.freightCost !== null);
+  const financials = can("view_financials");
+  const freightOrderCount = financials ? filtered.filter((order) => order.freightCost !== null).length : 0;
+  const reportFilters = {
+    search: q,
+    status,
+    customer: customerQuery,
+    product: productQuery,
+    fromDate,
+    toDate,
+  };
+  const exportOrdersCsv = () => {
     const headers = ["Order", "Customer", "Date", "Status", "Revenue"];
-    if (hasFreight) headers.push("Freight");
-    if (financials) headers.push("Profit", "Margin", "Net Margin");
+    if (financials) headers.push("Product cost", "Freight", "Total cost", "Gross profit", "Gross margin", "Net profit", "Net margin");
     const rows = filtered.map((order) => {
       const customer = customers.find(
         (candidate) => candidate.id === order.customerId,
@@ -1459,34 +1095,27 @@ export function OrdersPage() {
       const row = [
         order.number,
         customer?.name || "",
-        order.date.slice(0, 10),
+        torontoDate(new Date(order.date)),
         order.status,
         totals.revenue.toFixed(2),
       ];
-      if (hasFreight) row.push(order.freightCost === null ? "" : order.freightCost.toFixed(2));
       if (financials)
         row.push(
-          totals.profit.toFixed(2),
+          (totals.cost - (order.freightCost ?? 0)).toFixed(2),
+          order.freightCost === null ? "" : order.freightCost.toFixed(2),
+          order.freightCost === null ? "" : totals.cost.toFixed(2),
+          totals.grossProfit.toFixed(2),
           `${totals.grossMargin.toFixed(2)}%`,
+          order.freightCost === null ? "" : totals.profit.toFixed(2),
           order.freightCost === null ? "" : `${totals.margin.toFixed(2)}%`,
         );
       return row;
     });
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row.map((value) => `"${value.replace(/"/g, '""')}"`).join(","),
-      )
-      .join("\n");
-    const url = URL.createObjectURL(
-      new Blob([csv], { type: "text/csv;charset=utf-8" }),
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    downloadCsv(`orders-report-${torontoDate()}.csv`, headers, rows);
   };
+  const downloadHtmlReport = () => downloadOrdersReportHtml(filtered, customers, reportFilters, financials);
   const clearFilters = () => {
+    setPage(1);
     setQ("");
     setStatus("all");
     setCustomerQuery("");
@@ -1499,7 +1128,7 @@ export function OrdersPage() {
       <PageHeader
         eyebrow="Sales"
         title="Orders"
-        description="Track sales, fulfillment costs, and profit on every transaction."
+        description="Filter orders, then download a report of the matching results."
         action={<Button>+ New order</Button>}
       />
       <Card className="table-card">
@@ -1509,13 +1138,13 @@ export function OrdersPage() {
             <input
               placeholder="Search orders or customers…"
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => { setQ(e.target.value); setPage(1); }}
             />
           </label>
           <select
             aria-label="Filter by order status"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(e) => { setStatus(e.target.value); setPage(1); }}
           >
             <option value="all">All statuses</option>
             <option value="Paid">Paid</option>
@@ -1528,7 +1157,7 @@ export function OrdersPage() {
             list="orders-customers"
             placeholder="All customers"
             value={customerQuery}
-            onChange={(e) => setCustomerQuery(e.target.value)}
+            onChange={(e) => { setCustomerQuery(e.target.value); setPage(1); }}
           />
           <datalist id="orders-customers">
             {customers.map((customer) => (
@@ -1541,7 +1170,7 @@ export function OrdersPage() {
             list="orders-products"
             placeholder="All products"
             value={productQuery}
-            onChange={(e) => setProductQuery(e.target.value)}
+            onChange={(e) => { setProductQuery(e.target.value); setPage(1); }}
           />
           <datalist id="orders-products">
             {products.map((product) => (
@@ -1554,7 +1183,7 @@ export function OrdersPage() {
               aria-label="Orders from date"
               type="date"
               value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
+              onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
             />
           </label>
           <label className="date-filter">
@@ -1563,7 +1192,7 @@ export function OrdersPage() {
               aria-label="Orders to date"
               type="date"
               value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
+              onChange={(e) => { setToDate(e.target.value); setPage(1); }}
             />
           </label>
           {hasFilters && (
@@ -1571,15 +1200,38 @@ export function OrdersPage() {
               Clear
             </Button>
           )}
-          <Button className="outline" onClick={exportOrders}>
-            <Download /> Export
+          <Button className="outline" onClick={exportOrdersCsv} disabled={!filtered.length}>
+            <Download /> Download CSV
           </Button>
+          <Button onClick={downloadHtmlReport} disabled={!filtered.length}>
+            <Download /> Download HTML report
+          </Button>
+          {financials && <a className="button outline" href="#orders-freight-report">Freight accounting</a>}
         </div>
         <div className="table-filter-summary">
-          Showing {filtered.length} of {(orders || []).length} orders
+          Showing {filtered.length} of {orders.length} orders · Report includes all matching orders
+          {financials && ` · ${freightOrderCount} with recorded freight`}
         </div>
-        <OrdersTable orders={filtered} customers={customers} />
+        {filtered.length ? <OrdersTable orders={visibleOrders} customers={customers} /> : <div className="table-filter-summary" role="status">No matching orders. Adjust or clear the filters.</div>}
+        <div className="table-pagination orders-pagination">
+          <span role="status" aria-live="polite">
+            Showing {filtered.length ? pageStart + 1 : 0}–{pageStart + visibleOrders.length} of {filtered.length} matching orders
+          </span>
+          <div>
+            <label className="orders-page-size">Rows per page
+              <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+                {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+            <nav className="orders-pagination-controls" aria-label="Orders pagination">
+              <Button className="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft /> Previous</Button>
+              <span>Page {currentPage} of {pageCount}</span>
+              <Button className="outline" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Next <ChevronRight /></Button>
+            </nav>
+          </div>
+        </div>
       </Card>
+      {financials && <FreightReport orders={filtered} customers={customers} filters={reportFilters} />}
     </div>
   );
 }
@@ -1916,7 +1568,15 @@ export function OrderDetailPage() {
               <div className="form-grid">
                 <label>Supplier<input required minLength={2} value={dropshipSupplier} onChange={(event) => setDropshipSupplier(event.target.value)} placeholder="Supplier name" /></label>
                 <label>Same day quantity<input type="number" required min="1" max={editingDropshipItem.quantity} step="1" value={dropshipQuantity} onChange={(event) => setDropshipQuantity(event.target.value)} /></label>
-                <label>Unit cost<input type="number" required min="0" step="0.01" value={dropshipUnitCost} onChange={(event) => setDropshipUnitCost(event.target.value)} placeholder="0.00" /></label>
+                <div>
+                  <label>Unit cost<input type="number" required min="0" step="0.01" value={dropshipUnitCost} onChange={(event) => setDropshipUnitCost(event.target.value)} placeholder="0.00" /></label>
+                  <PricePerMeterConverter
+                    key={editingDropshipItem.id}
+                    itemName={products.find((product) => product.id === editingDropshipItem.productId)?.name || "Order item"}
+                    kind="cost"
+                    onApply={(unitCost) => setDropshipUnitCost(unitCost.toFixed(2))}
+                  />
+                </div>
                 <label>Fulfillment date<input type="date" required value={dropshipDate} onChange={(event) => setDropshipDate(event.target.value)} /></label>
               </div>
               <p className="dropship-form-note">These units will be removed from the order’s FIFO allocation and returned to inventory. Later sales may consume them through FIFO.</p>

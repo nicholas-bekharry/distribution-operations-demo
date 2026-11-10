@@ -20,6 +20,7 @@ This is more than a CRUD dashboard. It demonstrates how to design a business sys
 
 - Executive dashboard with revenue, cost, profit, trend charts, fiscal-year filtering, and customer/product/status filters.
 - Inventory overview with stock health, reorder points, FIFO unit cost, inventory value, purchase history, and CSV export.
+- Orders report downloads in CSV and standalone HTML, with status, customer, product, date, and search filters. HTML reports include a Save as PDF button; administrators can also download a freight-only report for orders with recorded freight costs.
 - Inventory receiving and editing flows with schema-validated forms and automatic FIFO recalculation.
 - Profitability analysis with sales, cost, margin, and allocation detail.
 - Quote calculator for pricing decisions.

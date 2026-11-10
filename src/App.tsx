@@ -22,6 +22,7 @@ import {
   SettingsPage,
 } from "./pages/operations";
 import { OrderBuilderPage } from "./pages/order-builder";
+import { SkuGeneratorPage } from "./pages/sku-generator";
 import { AuthProvider, homeForRole, useAuth, type UserRole } from "./auth";
 import { Navigate } from "@tanstack/react-router";
 import { LoginPage } from "./pages/LoginPage";
@@ -91,7 +92,15 @@ const routes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/products",
+    validateSearch: (search: Record<string, unknown>): { productId?: string } => ({
+      productId: typeof search.productId === "string" ? search.productId : undefined,
+    }),
     component: protectedPage(["admin", "sales"], ProductsPage),
+  }),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/sku-generator",
+    component: protectedPage(["admin", "sales"], SkuGeneratorPage),
   }),
   createRoute({
     getParentRoute: () => rootRoute,

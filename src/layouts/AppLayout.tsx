@@ -17,6 +17,7 @@ import {
   Settings,
   ShoppingCart,
   Sun,
+  Tags,
   Users,
   X,
 } from "lucide-react";
@@ -191,6 +192,7 @@ const nav = [
   ["Orders", "/orders", ShoppingCart, ["admin", "sales"]],
   ["Inventory", "/inventory", Boxes, ["admin", "sales", "warehouse"]],
   ["Products", "/products", PackageSearch, ["admin", "sales"]],
+  ["SKU Suggestions", "/sku-generator", Tags, ["admin", "sales"]],
   ["Profitability", "/profitability", BarChart3, ["admin"]],
   ["Quote Calculator", "/quote-calculator", Calculator, ["admin"]],
   ["Order Builder", "/order-builder", ShoppingCart, ["admin"]],

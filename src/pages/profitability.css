@@ -1,0 +1,72 @@
+.product-profitability-page .profit-period-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 18px 22px;
+}
+.profit-period-controls label,
+.profit-select-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.profit-period-controls input,
+.profit-period-controls select,
+.profit-attention-header input {
+  min-height: 38px;
+  border: 1px solid var(--border, #dde3ed);
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: var(--surface, #fff);
+  color: inherit;
+}
+.profit-period-description { margin-left: auto; }
+.profit-period-description small { display: block; margin-top: 5px; }
+.profit-method,
+.profit-table-note,
+.profit-attention-panel > small,
+.profit-period-description small { color: var(--muted); font-size: 12px; line-height: 1.6; }
+.profit-method { margin: 16px 0 8px; }
+.profit-explainer { margin: 0 0 20px; color: var(--text); font-size: 13px; line-height: 1.6; }
+.profit-explainer summary { cursor: pointer; color: var(--primary); font-weight: 700; width: fit-content; }
+.profit-explainer > div { margin-top: 10px; padding: 12px 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.profit-explainer p { margin: 6px 0; }
+.profit-results-heading,
+.profit-filter-summary,
+.profit-attention-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.profit-results-heading { margin-bottom: 12px; font-size: 13px; }
+.profit-results-heading span { color: var(--muted); }
+.profit-cost-warning { display: grid; gap: 5px; padding: 16px 20px; margin-bottom: 20px; border: 1px solid var(--amber); border-radius: 10px; background: var(--amber-soft); color: var(--amber); font-size: 13px; }
+.profit-attention-panel { padding: 18px 22px; margin-bottom: 22px; }
+.profit-attention-header label { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.profit-attention-header input { width: 80px; }
+.profit-attention-options { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0 12px; }
+.profit-attention-options .button span { margin-left: 7px; font-variant-numeric: tabular-nums; }
+.profit-filter-summary { padding: 12px 22px; font-size: 12px; border-top: 1px solid var(--border, #dde3ed); }
+.profit-table-note { padding: 0 22px; margin: 8px 0 16px; }
+.product-profit-table { min-width: 850px; }
+.product-profit-table.has-extra-columns { min-width: 1500px; }
+.product-profit-table td { vertical-align: top; }
+.product-profit-table > tbody > tr > td:first-child { min-width: 230px; max-width: 290px; }
+.product-profit-table td small { display: block; margin-top: 5px; font-size: 11px; color: var(--muted); line-height: 1.5; white-space: normal; }
+.product-profit-table .profit-expand { padding: 0; text-align: left; justify-content: flex-start; white-space: normal; font-weight: 650; }
+.profit-expand svg { flex-shrink: 0; width: 16px; height: 16px; }
+.product-profit-table td .badge { margin-top: 7px; }
+.profit-contribution-bar { height: 6px; border-radius: 5px; background: var(--border); margin-top: 9px; overflow: hidden; }
+.profit-contribution-bar i { display: block; height: 100%; background: var(--green); border-radius: inherit; }
+.profit-contribution-bar.is-loss i { background: var(--red); }
+.profit-detail-row > td { padding: 20px 24px; background: var(--surface2); }
+.profit-detail-row section > h3 { margin: 0 0 7px; font-size: 15px; }
+.profit-detail-row section > p { margin: 0 0 14px; color: var(--muted); font-size: 12px; }
+.profit-transactions { background: var(--surface); }
+.profit-transactions td { white-space: normal; }
+.profit-transactions th:nth-child(4) { min-width: 240px; }
+@media (max-width: 700px) {
+  .profit-period-description { width: 100%; margin-left: 0; }
+  .profit-period-controls label { flex: 1; }
+  .profit-period-controls input, .profit-period-controls select { width: 100%; }
+  .profit-attention-options .button { flex-grow: 1; }
+}
