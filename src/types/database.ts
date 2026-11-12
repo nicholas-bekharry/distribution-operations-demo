@@ -218,7 +218,9 @@ export type Database = {
           updated_at?: string;
           updated_by?: string | null;
         };
-        Update: Partial<Database["public"]["Tables"]["order_item_dropships"]["Insert"]>;
+        Update: Partial<
+          Database["public"]["Tables"]["order_item_dropships"]["Insert"]
+        >;
         Relationships: [];
       };
       customer_notes: {
@@ -262,7 +264,9 @@ export type Database = {
           notes?: string;
           notify_minutes_before?: number | null;
         };
-        Update: Partial<Database["public"]["Tables"]["calendar_events"]["Insert"]>;
+        Update: Partial<
+          Database["public"]["Tables"]["calendar_events"]["Insert"]
+        >;
         Relationships: [];
       };
     };

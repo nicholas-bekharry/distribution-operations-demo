@@ -92,8 +92,11 @@ const routes = [
   createRoute({
     getParentRoute: () => rootRoute,
     path: "/products",
-    validateSearch: (search: Record<string, unknown>): { productId?: string } => ({
-      productId: typeof search.productId === "string" ? search.productId : undefined,
+    validateSearch: (
+      search: Record<string, unknown>,
+    ): { productId?: string } => ({
+      productId:
+        typeof search.productId === "string" ? search.productId : undefined,
     }),
     component: protectedPage(["admin", "sales"], ProductsPage),
   }),
@@ -141,7 +144,12 @@ function AuthGate() {
   if (loading)
     return (
       <div className="auth-loading" role="status">
-        <img className="loading-logo" src="/favicon.svg" alt="" aria-hidden="true" />
+        <img
+          className="loading-logo"
+          src="/favicon.svg"
+          alt=""
+          aria-hidden="true"
+        />
         Loading…
       </div>
     );

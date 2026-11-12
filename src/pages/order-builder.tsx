@@ -77,7 +77,20 @@ const parseAmount = (value: string) => {
 };
 
 const parsePastedItems = (value: string): CustomItemDraft[] => {
-  const units = new Set(["length", "each", "ea", "ft", "feet", "m", "meter", "meters", "roll", "box", "piece", "pcs"]);
+  const units = new Set([
+    "length",
+    "each",
+    "ea",
+    "ft",
+    "feet",
+    "m",
+    "meter",
+    "meters",
+    "roll",
+    "box",
+    "piece",
+    "pcs",
+  ]);
   const cleanCell = (cell: string) =>
     cell
       .replace(/<br\s*\/?\s*>/gi, " ")
@@ -86,7 +99,9 @@ const parsePastedItems = (value: string): CustomItemDraft[] => {
       .trim();
   const quantityPattern = /^\d[\d,]*(\.\d+)?$/;
   const createItem = (textCells: string[], quantity: number) => {
-    const unitIndex = textCells.findIndex((cell) => units.has(cell.toLowerCase()));
+    const unitIndex = textCells.findIndex((cell) =>
+      units.has(cell.toLowerCase()),
+    );
     const unit = unitIndex >= 0 ? textCells[unitIndex] : "";
     const itemCells = textCells.filter((_, index) => index !== unitIndex);
     if (!itemCells.length || !Number.isFinite(quantity)) return null;
@@ -106,10 +121,14 @@ const parsePastedItems = (value: string): CustomItemDraft[] => {
       const cells = (row.includes("|") ? row.split("|") : row.split("\t"))
         .map(cleanCell)
         .filter(Boolean);
-      if (!cells.length || cells.every((cell) => /^:?-{3,}:?$/.test(cell))) return null;
-      if (/^(item|item name|product|product name|description)$/i.test(cells[0])) return null;
+      if (!cells.length || cells.every((cell) => /^:?-{3,}:?$/.test(cell)))
+        return null;
+      if (/^(item|item name|product|product name|description)$/i.test(cells[0]))
+        return null;
 
-      const quantityIndex = cells.findIndex((cell) => quantityPattern.test(cell));
+      const quantityIndex = cells.findIndex((cell) =>
+        quantityPattern.test(cell),
+      );
       if (quantityIndex < 0) return null;
       const quantity = Number(cells[quantityIndex].replace(/,/g, ""));
       const textCells = cells.filter(
@@ -125,14 +144,24 @@ const parsePastedItems = (value: string): CustomItemDraft[] => {
   const imported: CustomItemDraft[] = [];
   let pendingText: string[] = [];
   for (const cell of flattenedCells) {
-    if (/^:?-{3,}:?$/.test(cell) || /^(item|item name|product|product name|description)$/i.test(cell)) continue;
+    if (
+      /^:?-{3,}:?$/.test(cell) ||
+      /^(item|item name|product|product name|description)$/i.test(cell)
+    )
+      continue;
     if (quantityPattern.test(cell)) {
       const item = createItem(pendingText, Number(cell.replace(/,/g, "")));
       if (item) imported.push(item);
       pendingText = [];
-    } else if (units.has(cell.toLowerCase()) && imported.length && !pendingText.length) {
+    } else if (
+      units.has(cell.toLowerCase()) &&
+      imported.length &&
+      !pendingText.length
+    ) {
       const last = imported[imported.length - 1];
-      last.description = [last.description, `Unit: ${cell}`].filter(Boolean).join(" · ");
+      last.description = [last.description, `Unit: ${cell}`]
+        .filter(Boolean)
+        .join(" · ");
     } else {
       pendingText.push(cell);
     }
@@ -224,7 +253,8 @@ const downloadInternalOrder = (
         ? ((lineTotal - lineCost) / lineTotal) * 100
         : 0;
       const lineProfit = lineTotal - lineCost;
-      const cellStyle = "padding:12px 8px;border-bottom:1px solid #e4e7ec;font-size:13px;line-height:18px;vertical-align:top;color:#172036;";
+      const cellStyle =
+        "padding:12px 8px;border-bottom:1px solid #e4e7ec;font-size:13px;line-height:18px;vertical-align:top;color:#172036;";
       return `<tr><td style="${cellStyle}padding-left:0;">${escapeHtml(product.name)}<br><span style="font-size:12px;line-height:17px;color:#697386;">${escapeHtml(product.description || "No description")} · SKU ${escapeHtml(product.sku || "—")}</span></td><td align="right" style="${cellStyle}">${line.quantity}</td><td align="right" style="${cellStyle}">${line.customProduct ? "—" : product.stock.toLocaleString()}</td><td align="right" style="${cellStyle}white-space:nowrap;">${money(line.unitCost)}</td><td align="right" style="${cellStyle}white-space:nowrap;">${money(line.unitPrice)}</td><td align="right" style="${cellStyle}white-space:nowrap;">${money(lineCost)}</td><td align="right" style="${cellStyle}white-space:nowrap;">${money(lineTotal)}</td><td align="right" style="${cellStyle}white-space:nowrap;">${money(lineProfit)}</td><td align="right" style="${cellStyle}white-space:nowrap;">${lineMargin.toFixed(1)}%</td></tr>`;
     })
     .join("");
@@ -254,7 +284,8 @@ const downloadInventoryReport = (
     .map((line) => {
       const product = products.get(line.productId);
       if (!product) return "";
-      const cellStyle = "padding:12px 8px;border-bottom:1px solid #e4e7ec;font-size:13px;line-height:18px;vertical-align:top;color:#172036;";
+      const cellStyle =
+        "padding:12px 8px;border-bottom:1px solid #e4e7ec;font-size:13px;line-height:18px;vertical-align:top;color:#172036;";
       return `<tr><td style="${cellStyle}padding-left:0;">${escapeHtml(product.name)}${product.description ? `<br><span style="font-size:12px;line-height:17px;color:#697386;">${escapeHtml(product.description)}</span>` : ""}</td><td style="${cellStyle}">${escapeHtml(product.sku || "—")}</td><td align="right" style="${cellStyle}">${line.quantity}</td><td align="right" style="${cellStyle}padding-right:0;">${line.customProduct ? "Not tracked" : product.stock.toLocaleString()}</td></tr>`;
     })
     .filter(Boolean)
@@ -355,7 +386,9 @@ export function OrderBuilderPage() {
   const [lines, setLines] = useState<OrderLine[]>(() =>
     readOrderBuilderDraft(draftKey),
   );
-  const [freightInput, setFreightInput] = useState(() => sessionStorage.getItem(`${draftKey}:freight`) ?? "");
+  const [freightInput, setFreightInput] = useState(
+    () => sessionStorage.getItem(`${draftKey}:freight`) ?? "",
+  );
   const [salesOrderCopied, setSalesOrderCopied] = useState(false);
   const [estimateCopied, setEstimateCopied] = useState(false);
   const [customItemOpen, setCustomItemOpen] = useState(false);
@@ -403,7 +436,9 @@ export function OrderBuilderPage() {
     return prices;
   }, [orders]);
   const selectedProducts = useMemo(() => {
-    const result = new Map((products || []).map((product) => [product.id, product]));
+    const result = new Map(
+      (products || []).map((product) => [product.id, product]),
+    );
     for (const line of lines) {
       if (line.customProduct) {
         result.set(line.productId, {
@@ -436,7 +471,11 @@ export function OrderBuilderPage() {
     { revenue: 0, cost: 0 },
   );
   const freight = freightInput === "" ? null : parseAmount(freightInput);
-  const totals = { ...productTotals, cost: productTotals.cost + (freight ?? 0), freight };
+  const totals = {
+    ...productTotals,
+    cost: productTotals.cost + (freight ?? 0),
+    freight,
+  };
   const profit = totals.revenue - totals.cost;
   const margin = totals.revenue ? (profit / totals.revenue) * 100 : 0;
 
@@ -504,11 +543,15 @@ export function OrderBuilderPage() {
   const importPastedItems = () => {
     const imported = parsePastedItems(pastedItems);
     if (!imported.length) {
-      setPasteMessage("No item rows found. Paste rows that include an item name and quantity.");
+      setPasteMessage(
+        "No item rows found. Paste rows that include an item name and quantity.",
+      );
       return;
     }
     setBatchItems(imported);
-    setPasteMessage(`${imported.length} ${imported.length === 1 ? "item" : "items"} imported. Add unit costs and sale prices before adding them to the order.`);
+    setPasteMessage(
+      `${imported.length} ${imported.length === 1 ? "item" : "items"} imported. Add unit costs and sale prices before adding them to the order.`,
+    );
   };
   const updateLine = (productId: string, patch: Partial<OrderLine>) =>
     setLines((current) =>
@@ -550,67 +593,83 @@ export function OrderBuilderPage() {
         description="Select the products you’re selling, set your price, and check the margin before you quote."
         action={
           <div className="builder-header-actions">
-            {lines.length > 0 && <div className="builder-action-panel">
-              <div className="builder-action-group">
-                <div>
-                  <span className="builder-action-label">Downloads</span>
-                  <small className="builder-action-help">Internal order includes cost, stock, and profit details for staff.</small>
-                </div>
-                <div className="builder-action-buttons">
-                  <Button
-                    className="internal-download"
-                    onClick={() =>
-                      downloadInternalOrder(lines, selectedProducts, totals)
-                    }
-                  >
-                    <Download /> Internal order detail
-                  </Button>
-                  <Button
-                    className="inventory-report-download"
-                    onClick={() => downloadInventoryReport(lines, selectedProducts)}
-                  >
-                    <Download /> Inventory report
-                  </Button>
-                  <Button
-                    className="quote-download"
-                    onClick={() =>
-                      downloadQuote(lines, selectedProducts, totals.revenue)
-                    }
-                  >
-                    <Download /> Quote
-                  </Button>
-                </div>
-              </div>
-              <div className="builder-action-group">
-                <span className="builder-action-label">Copy to</span>
-                <div className="builder-action-buttons">
-                  <Button
-                    className="sales-order-copy"
-                    onClick={async () => {
-                      await copyForSalesOrder(lines, selectedProducts);
-                      setSalesOrderCopied(true);
-                      window.setTimeout(() => setSalesOrderCopied(false), 2200);
-                    }}
-                  >
-                    {salesOrderCopied ? <Check /> : <Copy />}
-                    {salesOrderCopied ? "Copied" : "Sales Order"}
-                  </Button>
-                  <Button
-                    className="estimate-copy"
-                    onClick={async () => {
-                      await copyForEstimate(lines, selectedProducts);
-                      setEstimateCopied(true);
-                      window.setTimeout(() => setEstimateCopied(false), 2200);
-                    }}
-                  >
-                    {estimateCopied ? <Check /> : <Copy />}
-                    {estimateCopied ? "Copied" : "Estimate"}
-                  </Button>
-                </div>
-              </div>
-            </div>}
             {lines.length > 0 && (
-              <Button className="builder-clear-button" onClick={() => { setLines([]); setFreightInput(""); }}>
+              <div className="builder-action-panel">
+                <div className="builder-action-group">
+                  <div>
+                    <span className="builder-action-label">Downloads</span>
+                    <small className="builder-action-help">
+                      Internal order includes cost, stock, and profit details
+                      for staff.
+                    </small>
+                  </div>
+                  <div className="builder-action-buttons">
+                    <Button
+                      className="internal-download"
+                      onClick={() =>
+                        downloadInternalOrder(lines, selectedProducts, totals)
+                      }
+                    >
+                      <Download /> Internal order detail
+                    </Button>
+                    <Button
+                      className="inventory-report-download"
+                      onClick={() =>
+                        downloadInventoryReport(lines, selectedProducts)
+                      }
+                    >
+                      <Download /> Inventory report
+                    </Button>
+                    <Button
+                      className="quote-download"
+                      onClick={() =>
+                        downloadQuote(lines, selectedProducts, totals.revenue)
+                      }
+                    >
+                      <Download /> Quote
+                    </Button>
+                  </div>
+                </div>
+                <div className="builder-action-group">
+                  <span className="builder-action-label">Copy to</span>
+                  <div className="builder-action-buttons">
+                    <Button
+                      className="sales-order-copy"
+                      onClick={async () => {
+                        await copyForSalesOrder(lines, selectedProducts);
+                        setSalesOrderCopied(true);
+                        window.setTimeout(
+                          () => setSalesOrderCopied(false),
+                          2200,
+                        );
+                      }}
+                    >
+                      {salesOrderCopied ? <Check /> : <Copy />}
+                      {salesOrderCopied ? "Copied" : "Sales Order"}
+                    </Button>
+                    <Button
+                      className="estimate-copy"
+                      onClick={async () => {
+                        await copyForEstimate(lines, selectedProducts);
+                        setEstimateCopied(true);
+                        window.setTimeout(() => setEstimateCopied(false), 2200);
+                      }}
+                    >
+                      {estimateCopied ? <Check /> : <Copy />}
+                      {estimateCopied ? "Copied" : "Estimate"}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+            {lines.length > 0 && (
+              <Button
+                className="builder-clear-button"
+                onClick={() => {
+                  setLines([]);
+                  setFreightInput("");
+                }}
+              >
                 <X /> Clear builder
               </Button>
             )}
@@ -628,12 +687,16 @@ export function OrderBuilderPage() {
         <div className="card metric">
           <div className="metric-label">Total cost</div>
           <div className="metric-value">{money(totals.cost)}</div>
-          <div className="metric-footer">Includes estimated freight when entered</div>
+          <div className="metric-footer">
+            Includes estimated freight when entered
+          </div>
         </div>
         <div className="card metric">
           <div className="metric-label">Gross profit</div>
           <div className="metric-value profit">{money(profit)}</div>
-          <div className="metric-footer">Selling total less product and freight costs</div>
+          <div className="metric-footer">
+            Selling total less product and freight costs
+          </div>
         </div>
         <div className="card metric">
           <div className="metric-label">Overall margin</div>
@@ -647,11 +710,27 @@ export function OrderBuilderPage() {
       <Card className="freight-card">
         <div className="freight-card-copy">
           <h2>Estimated outbound freight</h2>
-          <p>Internal cost included in your estimated profit. It will not appear on the customer quote.</p>
+          <p>
+            Internal cost included in your estimated profit. It will not appear
+            on the customer quote.
+          </p>
         </div>
         <div className="form-grid freight-field">
-          <label>Freight cost
-            <div className="input-prefix"><span>$</span><input type="number" min="0" step="0.01" inputMode="decimal" placeholder="Not entered" value={freightInput} onChange={(event) => setFreightInput(event.target.value)} /><i>CAD</i></div>
+          <label>
+            Freight cost
+            <div className="input-prefix">
+              <span>$</span>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                placeholder="Not entered"
+                value={freightInput}
+                onChange={(event) => setFreightInput(event.target.value)}
+              />
+              <i>CAD</i>
+            </div>
             <small>Leave blank if the cost is unknown.</small>
           </label>
         </div>
@@ -700,154 +779,195 @@ export function OrderBuilderPage() {
                       : 0;
                     return (
                       <Fragment key={line.productId}>
-                      <tr>
-                        <td>
-                          <div className="builder-product">
-                            <b>{product.name}</b>
-                            <small>
-                              {product.description || "No description"}
-                            </small>
-                            <small>
-                              {line.customProduct
-                                ? product.sku || "Custom item · no part number"
-                                : `${product.sku} · ${product.stock.toLocaleString()} in stock`}
-                            </small>
-                          </div>
-                        </td>
-                        <td>
-                          <label className="money-input">
-                            <span>$</span>
+                        <tr>
+                          <td>
+                            <div className="builder-product">
+                              <b>{product.name}</b>
+                              <small>
+                                {product.description || "No description"}
+                              </small>
+                              <small>
+                                {line.customProduct
+                                  ? product.sku ||
+                                    "Custom item · no part number"
+                                  : `${product.sku} · ${product.stock.toLocaleString()} in stock`}
+                              </small>
+                            </div>
+                          </td>
+                          <td>
+                            <label className="money-input">
+                              <span>$</span>
+                              <input
+                                aria-label={`Cost per unit for ${product.name}`}
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={line.unitCost}
+                                onChange={(event) =>
+                                  updateLine(line.productId, {
+                                    unitCost: parseAmount(event.target.value),
+                                  })
+                                }
+                              />
+                            </label>
+                            <PricePerMeterConverter
+                              itemName={product.name}
+                              kind="cost"
+                              onApply={(unitCost) =>
+                                updateLine(line.productId, { unitCost })
+                              }
+                            />
+                          </td>
+                          <td>
+                            <label className="money-input">
+                              <span>$</span>
+                              <input
+                                aria-label={`Sale price for ${product.name}`}
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={line.unitPrice}
+                                onChange={(event) =>
+                                  updateLine(line.productId, {
+                                    unitPrice: parseAmount(event.target.value),
+                                  })
+                                }
+                              />
+                            </label>
+                            <PricePerMeterConverter
+                              itemName={product.name}
+                              onApply={(unitPrice) =>
+                                updateLine(line.productId, { unitPrice })
+                              }
+                            />
+                          </td>
+                          <td>
                             <input
-                              aria-label={`Cost per unit for ${product.name}`}
+                              className="quantity-input"
+                              aria-label={`Quantity for ${product.name}`}
                               type="number"
-                              min="0"
-                              step="0.01"
-                              value={line.unitCost}
+                              min={line.customProduct ? 0.001 : 1}
+                              max={
+                                line.customProduct
+                                  ? undefined
+                                  : Math.max(product.stock, 1)
+                              }
+                              step={line.customProduct ? "any" : "1"}
+                              value={line.quantity}
                               onChange={(event) =>
                                 updateLine(line.productId, {
-                                  unitCost: parseAmount(event.target.value),
+                                  quantity: line.customProduct
+                                    ? Math.max(
+                                        0.001,
+                                        parseAmount(event.target.value),
+                                      )
+                                    : Math.max(
+                                        1,
+                                        Math.floor(
+                                          parseAmount(event.target.value),
+                                        ),
+                                      ),
                                 })
                               }
                             />
-                          </label>
-                          <PricePerMeterConverter
-                            itemName={product.name}
-                            kind="cost"
-                            onApply={(unitCost) => updateLine(line.productId, { unitCost })}
-                          />
-                        </td>
-                        <td>
-                          <label className="money-input">
-                            <span>$</span>
-                            <input
-                              aria-label={`Sale price for ${product.name}`}
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              value={line.unitPrice}
-                              onChange={(event) =>
-                                updateLine(line.productId, {
-                                  unitPrice: parseAmount(event.target.value),
-                                })
-                              }
-                            />
-                          </label>
-                          <PricePerMeterConverter
-                            itemName={product.name}
-                            onApply={(unitPrice) => updateLine(line.productId, { unitPrice })}
-                          />
-                        </td>
-                        <td>
-                          <input
-                            className="quantity-input"
-                            aria-label={`Quantity for ${product.name}`}
-                            type="number"
-                            min={line.customProduct ? 0.001 : 1}
-                            max={line.customProduct ? undefined : Math.max(product.stock, 1)}
-                            step={line.customProduct ? "any" : "1"}
-                            value={line.quantity}
-                            onChange={(event) =>
-                              updateLine(line.productId, {
-                                quantity: line.customProduct
-                                  ? Math.max(0.001, parseAmount(event.target.value))
-                                  : Math.max(1, Math.floor(parseAmount(event.target.value))),
-                              })
-                            }
-                          />
-                        </td>
-                        <td>
-                          <Margin value={lineMargin} />
-                        </td>
-                        <td className="builder-total">
-                          {money(line.unitPrice * line.quantity)}
-                        </td>
-                        <td>
-                          <div className="builder-line-actions">
-                            {line.customProduct && (
+                          </td>
+                          <td>
+                            <Margin value={lineMargin} />
+                          </td>
+                          <td className="builder-total">
+                            {money(line.unitPrice * line.quantity)}
+                          </td>
+                          <td>
+                            <div className="builder-line-actions">
+                              {line.customProduct && (
+                                <button
+                                  className="builder-edit"
+                                  type="button"
+                                  aria-label={`Edit ${product.name}`}
+                                  onClick={() => {
+                                    setEditingCustomId(line.productId);
+                                    setCustomEditDraft({
+                                      name: line.customProduct!.name,
+                                      sku: line.customProduct!.sku,
+                                      description:
+                                        line.customProduct!.description,
+                                    });
+                                  }}
+                                >
+                                  <Pencil /> Edit
+                                </button>
+                              )}
                               <button
-                                className="builder-edit"
+                                className="builder-remove"
                                 type="button"
-                                aria-label={`Edit ${product.name}`}
-                                onClick={() => {
-                                  setEditingCustomId(line.productId);
-                                  setCustomEditDraft({
-                                    name: line.customProduct!.name,
-                                    sku: line.customProduct!.sku,
-                                    description: line.customProduct!.description,
-                                  });
-                                }}
+                                aria-label={`Remove ${product.name}`}
+                                onClick={() => removeLine(line.productId)}
                               >
-                                <Pencil /> Edit
+                                <Trash2 />
                               </button>
-                            )}
-                            <button
-                              className="builder-remove"
-                              type="button"
-                              aria-label={`Remove ${product.name}`}
-                              onClick={() => removeLine(line.productId)}
-                            >
-                              <Trash2 />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                      {line.customProduct && editingCustomId === line.productId && (
-                        <tr className="builder-edit-row">
-                          <td colSpan={7}>
-                            <form className="builder-edit-form" onSubmit={saveCustomEdit}>
-                              <label>
-                                Item name
-                                <input
-                                  required
-                                  autoFocus
-                                  value={customEditDraft.name}
-                                  onChange={(event) => setCustomEditDraft((draft) => ({ ...draft, name: event.target.value }))}
-                                />
-                              </label>
-                              <label>
-                                Part number
-                                <input
-                                  value={customEditDraft.sku}
-                                  onChange={(event) => setCustomEditDraft((draft) => ({ ...draft, sku: event.target.value }))}
-                                />
-                              </label>
-                              <label>
-                                Description
-                                <input
-                                  value={customEditDraft.description}
-                                  onChange={(event) => setCustomEditDraft((draft) => ({ ...draft, description: event.target.value }))}
-                                />
-                              </label>
-                              <div className="builder-custom-actions">
-                                <Button type="button" className="outline" onClick={() => setEditingCustomId(null)}>
-                                  Cancel
-                                </Button>
-                                <Button type="submit">Save changes</Button>
-                              </div>
-                            </form>
+                            </div>
                           </td>
                         </tr>
-                      )}
+                        {line.customProduct &&
+                          editingCustomId === line.productId && (
+                            <tr className="builder-edit-row">
+                              <td colSpan={7}>
+                                <form
+                                  className="builder-edit-form"
+                                  onSubmit={saveCustomEdit}
+                                >
+                                  <label>
+                                    Item name
+                                    <input
+                                      required
+                                      autoFocus
+                                      value={customEditDraft.name}
+                                      onChange={(event) =>
+                                        setCustomEditDraft((draft) => ({
+                                          ...draft,
+                                          name: event.target.value,
+                                        }))
+                                      }
+                                    />
+                                  </label>
+                                  <label>
+                                    Part number
+                                    <input
+                                      value={customEditDraft.sku}
+                                      onChange={(event) =>
+                                        setCustomEditDraft((draft) => ({
+                                          ...draft,
+                                          sku: event.target.value,
+                                        }))
+                                      }
+                                    />
+                                  </label>
+                                  <label>
+                                    Description
+                                    <input
+                                      value={customEditDraft.description}
+                                      onChange={(event) =>
+                                        setCustomEditDraft((draft) => ({
+                                          ...draft,
+                                          description: event.target.value,
+                                        }))
+                                      }
+                                    />
+                                  </label>
+                                  <div className="builder-custom-actions">
+                                    <Button
+                                      type="button"
+                                      className="outline"
+                                      onClick={() => setEditingCustomId(null)}
+                                    >
+                                      Cancel
+                                    </Button>
+                                    <Button type="submit">Save changes</Button>
+                                  </div>
+                                </form>
+                              </td>
+                            </tr>
+                          )}
                       </Fragment>
                     );
                   })}
@@ -954,7 +1074,11 @@ export function OrderBuilderPage() {
                 onApply={(price) => setCustomPrice(price.toFixed(2))}
               />
               <div className="builder-custom-actions">
-                <Button type="button" className="outline" onClick={() => setCustomItemOpen(false)}>
+                <Button
+                  type="button"
+                  className="outline"
+                  onClick={() => setCustomItemOpen(false)}
+                >
                   Cancel
                 </Button>
                 <Button type="submit">Add to order</Button>
@@ -962,10 +1086,19 @@ export function OrderBuilderPage() {
             </form>
           )}
           {batchItemOpen && (
-            <form className="builder-custom-form builder-batch-form" onSubmit={addBatchCustomItems}>
+            <form
+              className="builder-custom-form builder-batch-form"
+              onSubmit={addBatchCustomItems}
+            >
               <div className="builder-paste-import">
-                <label htmlFor="builder-paste-items">Paste spreadsheet rows</label>
-                <p>Paste copied rows with item name, part number, quantity, and optional unit. Tab separated and pipe separated tables are supported.</p>
+                <label htmlFor="builder-paste-items">
+                  Paste spreadsheet rows
+                </label>
+                <p>
+                  Paste copied rows with item name, part number, quantity, and
+                  optional unit. Tab separated and pipe separated tables are
+                  supported.
+                </p>
                 <textarea
                   id="builder-paste-items"
                   rows={5}
@@ -977,7 +1110,11 @@ export function OrderBuilderPage() {
                   placeholder="Paste rows from a spreadsheet here…"
                 />
                 <div className="builder-paste-actions">
-                  <Button type="button" className="outline" onClick={importPastedItems}>
+                  <Button
+                    type="button"
+                    className="outline"
+                    onClick={importPastedItems}
+                  >
                     Import pasted rows
                   </Button>
                   {pasteMessage && <small role="status">{pasteMessage}</small>}
@@ -998,9 +1135,13 @@ export function OrderBuilderPage() {
                         aria-label={`Item name, row ${index + 1}`}
                         value={item.name}
                         onChange={(event) =>
-                          setBatchItems((current) => current.map((row) =>
-                            row.id === item.id ? { ...row, name: event.target.value } : row,
-                          ))
+                          setBatchItems((current) =>
+                            current.map((row) =>
+                              row.id === item.id
+                                ? { ...row, name: event.target.value }
+                                : row,
+                            ),
+                          )
                         }
                         placeholder="Item name"
                       />
@@ -1011,9 +1152,13 @@ export function OrderBuilderPage() {
                         aria-label={`Part number, row ${index + 1}`}
                         value={item.sku}
                         onChange={(event) =>
-                          setBatchItems((current) => current.map((row) =>
-                            row.id === item.id ? { ...row, sku: event.target.value } : row,
-                          ))
+                          setBatchItems((current) =>
+                            current.map((row) =>
+                              row.id === item.id
+                                ? { ...row, sku: event.target.value }
+                                : row,
+                            ),
+                          )
                         }
                         placeholder="Optional"
                       />
@@ -1024,9 +1169,13 @@ export function OrderBuilderPage() {
                         aria-label={`Description, row ${index + 1}`}
                         value={item.description}
                         onChange={(event) =>
-                          setBatchItems((current) => current.map((row) =>
-                            row.id === item.id ? { ...row, description: event.target.value } : row,
-                          ))
+                          setBatchItems((current) =>
+                            current.map((row) =>
+                              row.id === item.id
+                                ? { ...row, description: event.target.value }
+                                : row,
+                            ),
+                          )
                         }
                         placeholder="Optional"
                       />
@@ -1042,9 +1191,13 @@ export function OrderBuilderPage() {
                         step="0.01"
                         value={item.cost}
                         onChange={(event) =>
-                          setBatchItems((current) => current.map((row) =>
-                            row.id === item.id ? { ...row, cost: event.target.value } : row,
-                          ))
+                          setBatchItems((current) =>
+                            current.map((row) =>
+                              row.id === item.id
+                                ? { ...row, cost: event.target.value }
+                                : row,
+                            ),
+                          )
                         }
                         placeholder="0.00"
                       />
@@ -1058,9 +1211,13 @@ export function OrderBuilderPage() {
                         step="0.01"
                         value={item.price}
                         onChange={(event) =>
-                          setBatchItems((current) => current.map((row) =>
-                            row.id === item.id ? { ...row, price: event.target.value } : row,
-                          ))
+                          setBatchItems((current) =>
+                            current.map((row) =>
+                              row.id === item.id
+                                ? { ...row, price: event.target.value }
+                                : row,
+                            ),
+                          )
                         }
                         placeholder="0.00"
                       />
@@ -1074,9 +1231,13 @@ export function OrderBuilderPage() {
                         step="any"
                         value={item.quantity}
                         onChange={(event) =>
-                          setBatchItems((current) => current.map((row) =>
-                            row.id === item.id ? { ...row, quantity: event.target.value } : row,
-                          ))
+                          setBatchItems((current) =>
+                            current.map((row) =>
+                              row.id === item.id
+                                ? { ...row, quantity: event.target.value }
+                                : row,
+                            ),
+                          )
                         }
                       />
                     </label>
@@ -1085,7 +1246,11 @@ export function OrderBuilderPage() {
                       type="button"
                       aria-label={`Remove row ${index + 1}`}
                       disabled={batchItems.length === 1}
-                      onClick={() => setBatchItems((current) => current.filter((row) => row.id !== item.id))}
+                      onClick={() =>
+                        setBatchItems((current) =>
+                          current.filter((row) => row.id !== item.id),
+                        )
+                      }
                     >
                       <X />
                     </button>
@@ -1093,15 +1258,27 @@ export function OrderBuilderPage() {
                   <PricePerMeterConverter
                     itemName={item.name || `row ${index + 1}`}
                     kind="cost"
-                    onApply={(cost) => setBatchItems((current) => current.map((row) =>
-                      row.id === item.id ? { ...row, cost: cost.toFixed(2) } : row,
-                    ))}
+                    onApply={(cost) =>
+                      setBatchItems((current) =>
+                        current.map((row) =>
+                          row.id === item.id
+                            ? { ...row, cost: cost.toFixed(2) }
+                            : row,
+                        ),
+                      )
+                    }
                   />
                   <PricePerMeterConverter
                     itemName={item.name || `row ${index + 1}`}
-                    onApply={(price) => setBatchItems((current) => current.map((row) =>
-                      row.id === item.id ? { ...row, price: price.toFixed(2) } : row,
-                    ))}
+                    onApply={(price) =>
+                      setBatchItems((current) =>
+                        current.map((row) =>
+                          row.id === item.id
+                            ? { ...row, price: price.toFixed(2) }
+                            : row,
+                        ),
+                      )
+                    }
                   />
                 </div>
               ))}
@@ -1109,11 +1286,17 @@ export function OrderBuilderPage() {
                 <Button
                   type="button"
                   className="outline"
-                  onClick={() => setBatchItems((current) => [...current, blankCustomItem()])}
+                  onClick={() =>
+                    setBatchItems((current) => [...current, blankCustomItem()])
+                  }
                 >
                   <Plus /> Add row
                 </Button>
-                <Button type="button" className="outline" onClick={() => setBatchItemOpen(false)}>
+                <Button
+                  type="button"
+                  className="outline"
+                  onClick={() => setBatchItemOpen(false)}
+                >
                   Cancel
                 </Button>
                 <Button type="submit">Add named items to order</Button>

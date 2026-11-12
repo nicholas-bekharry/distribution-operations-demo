@@ -1,9 +1,5 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from "react";
-import {
-  AlertCircle,
-  ArrowDownRight,
-  ArrowUpRight,
-} from "lucide-react";
+import { AlertCircle, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { cn, money } from "../utils/format";
 
 export function Button({
@@ -27,7 +23,12 @@ export function Badge({
 export function Spinner() {
   return (
     <div className="loading">
-      <img className="loading-logo" src="/favicon.svg" alt="" aria-hidden="true" />
+      <img
+        className="loading-logo"
+        src="/favicon.svg"
+        alt=""
+        aria-hidden="true"
+      />
       Loading data…
     </div>
   );
@@ -80,7 +81,13 @@ export function Metric({
   return (
     <Card className="metric">
       <div className="metric-label">{label}</div>
-      <div className={cn("metric-value", intent === "positive" && "profit", intent === "negative" && "loss")}>
+      <div
+        className={cn(
+          "metric-value",
+          intent === "positive" && "profit",
+          intent === "negative" && "loss",
+        )}
+      >
         {value}
       </div>
       {delta && (

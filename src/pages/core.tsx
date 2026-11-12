@@ -98,13 +98,17 @@ export function DashboardPage() {
         ? new Date(end.getFullYear(), end.getMonth(), 1)
         : range === "last-month"
           ? new Date(end.getFullYear(), end.getMonth() - 1, 1)
-        : range === "all"
-          ? new Date(
-              new Date(earliestOrder).getFullYear(),
-              new Date(earliestOrder).getMonth(),
-              1,
-            )
-          : new Date(end.getFullYear(), end.getMonth() - Number(range) + 1, 1);
+          : range === "all"
+            ? new Date(
+                new Date(earliestOrder).getFullYear(),
+                new Date(earliestOrder).getMonth(),
+                1,
+              )
+            : new Date(
+                end.getFullYear(),
+                end.getMonth() - Number(range) + 1,
+                1,
+              );
   const months =
     range === "month" || range === "last-month"
       ? 1
@@ -149,43 +153,43 @@ export function DashboardPage() {
             ).getDate(),
           },
           (_, index) => {
-          const day = new Date(
-            rangeStart.getFullYear(),
-            rangeStart.getMonth(),
-            index + 1,
-          );
-          const dayOrders = reportingOrders.filter((order) => {
-            const value = new Date(order.date);
-            return (
-              value.getFullYear() === day.getFullYear() &&
-              value.getMonth() === day.getMonth() &&
-              value.getDate() === day.getDate()
+            const day = new Date(
+              rangeStart.getFullYear(),
+              rangeStart.getMonth(),
+              index + 1,
             );
-          });
-          const dayTotals = dayOrders.reduce(
-            (sum, order) => {
-              const value = orderTotals(order);
-              return {
-                revenue: addMoney(sum.revenue, value.revenue),
-                profit: addMoney(sum.profit, value.profit),
-              };
-            },
-            { revenue: 0, profit: 0 },
-          );
-          return {
-            axisLabel: String(day.getDate()),
-            fullLabel: day.toLocaleDateString("en-CA", {
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            }),
-            m: day.toLocaleDateString("en-CA", {
-              month: "short",
-              day: "numeric",
-            }),
-            revenue: dayTotals.revenue,
-            profit: dayTotals.profit,
-          };
+            const dayOrders = reportingOrders.filter((order) => {
+              const value = new Date(order.date);
+              return (
+                value.getFullYear() === day.getFullYear() &&
+                value.getMonth() === day.getMonth() &&
+                value.getDate() === day.getDate()
+              );
+            });
+            const dayTotals = dayOrders.reduce(
+              (sum, order) => {
+                const value = orderTotals(order);
+                return {
+                  revenue: addMoney(sum.revenue, value.revenue),
+                  profit: addMoney(sum.profit, value.profit),
+                };
+              },
+              { revenue: 0, profit: 0 },
+            );
+            return {
+              axisLabel: String(day.getDate()),
+              fullLabel: day.toLocaleDateString("en-CA", {
+                month: "long",
+                day: "numeric",
+                year: "numeric",
+              }),
+              m: day.toLocaleDateString("en-CA", {
+                month: "short",
+                day: "numeric",
+              }),
+              revenue: dayTotals.revenue,
+              profit: dayTotals.profit,
+            };
           },
         )
       : Array.from({ length: months }, (_, index) => {
@@ -243,13 +247,16 @@ export function DashboardPage() {
     rangeStart.getMonth() + months - 1,
     1,
   ).toLocaleDateString("en-CA", { month: "long", year: "numeric" });
-  const chartPeriod = dailyChart || chartPeriodStart === chartPeriodEnd
-    ? chartPeriodStart
-    : `${chartPeriodStart} – ${chartPeriodEnd}`;
+  const chartPeriod =
+    dailyChart || chartPeriodStart === chartPeriodEnd
+      ? chartPeriodStart
+      : `${chartPeriodStart} – ${chartPeriodEnd}`;
   const dailyTicks = chartData
-    .filter((_, index) =>
-      index === 0 || index === chartData.length - 1 ||
-      ((index + 1) % 5 === 0 && chartData.length - 1 - index >= 3),
+    .filter(
+      (_, index) =>
+        index === 0 ||
+        index === chartData.length - 1 ||
+        ((index + 1) % 5 === 0 && chartData.length - 1 - index >= 3),
     )
     .map((entry) => entry.m);
   const chartValues = chartData.flatMap(({ revenue, profit }) => [
@@ -372,7 +379,10 @@ export function DashboardPage() {
           </div>
           <div className="chart-toolbar">
             <span className="chart-unit">
-              {range === "month" || range === "last-month" ? "Daily" : "Monthly"} totals · CAD
+              {range === "month" || range === "last-month"
+                ? "Daily"
+                : "Monthly"}{" "}
+              totals · CAD
             </span>
             <div className="chart-legend" aria-label="Chart legend">
               <span>
@@ -409,7 +419,8 @@ export function DashboardPage() {
                   interval="preserveStartEnd"
                   ticks={dailyChart ? dailyTicks : undefined}
                   tickFormatter={(value) =>
-                    chartData.find((entry) => entry.m === value)?.axisLabel ?? value
+                    chartData.find((entry) => entry.m === value)?.axisLabel ??
+                    value
                   }
                   height={38}
                 />
@@ -425,8 +436,14 @@ export function DashboardPage() {
                 <ReferenceLine y={0} stroke="var(--border)" />
                 <Tooltip
                   formatter={(value) => money(Number(value))}
-                  labelFormatter={(label, payload) => payload[0]?.payload.fullLabel ?? label}
-                  cursor={{ fill: "var(--primary)", fillOpacity: 0.06, radius: 6 }}
+                  labelFormatter={(label, payload) =>
+                    payload[0]?.payload.fullLabel ?? label
+                  }
+                  cursor={{
+                    fill: "var(--primary)",
+                    fillOpacity: 0.06,
+                    radius: 6,
+                  }}
                   wrapperClassName="chart-tooltip"
                   contentStyle={{
                     background: "var(--surface)",
@@ -435,7 +452,11 @@ export function DashboardPage() {
                     padding: "12px 16px",
                     boxShadow: "0 8px 24px rgb(0 0 0 / 10%)",
                   }}
-                  labelStyle={{ color: "var(--text)", fontWeight: 600, marginBottom: 6 }}
+                  labelStyle={{
+                    color: "var(--text)",
+                    fontWeight: 600,
+                    marginBottom: 6,
+                  }}
                   itemStyle={{ padding: "3px 0", fontSize: 12 }}
                   separator=": "
                 />
@@ -503,7 +524,8 @@ function OrdersTable({
 }) {
   const { can } = useAuth();
   const financials = can("view_financials");
-  const hasFreight = financials && orders.some((order) => order.freightCost !== null);
+  const hasFreight =
+    financials && orders.some((order) => order.freightCost !== null);
   return (
     <div className="table-scroll">
       <table>
@@ -555,7 +577,9 @@ function OrdersTable({
                 </td>
                 {hasFreight && (
                   <td className="num">
-                    {o.freightCost !== null && <MoneyCell value={o.freightCost} />}
+                    {o.freightCost !== null && (
+                      <MoneyCell value={o.freightCost} />
+                    )}
                   </td>
                 )}
                 {financials && (
@@ -567,7 +591,11 @@ function OrdersTable({
                   <td className="num">
                     <Margin value={t.grossMargin} />
                     <span className="muted"> / </span>
-                    {o.freightCost === null ? <span className="muted">—</span> : <Margin value={t.margin} />}
+                    {o.freightCost === null ? (
+                      <span className="muted">—</span>
+                    ) : (
+                      <Margin value={t.margin} />
+                    )}
                   </td>
                 )}
                 <td>
@@ -589,7 +617,11 @@ export function CustomerDetailPage() {
   const financials = can("view_financials");
   const { customerId } = useParams({ from: "/customers/$customerId" }),
     { data: customers, isLoading, isError: customersError } = useCustomers(),
-    { data: orders, isLoading: ordersLoading, isError: ordersError } = useOrders(),
+    {
+      data: orders,
+      isLoading: ordersLoading,
+      isError: ordersError,
+    } = useOrders(),
     [tab, setTab] = useState("Orders");
   if (isLoading || ordersLoading) return <Spinner />;
   if (customersError || ordersError || !orders) return <ErrorState />;
@@ -617,7 +649,9 @@ export function CustomerDetailPage() {
         description={`${c.location} · Customer since ${date(c.since, true)}`}
         action={
           <>
-            <span className="customer-managed-note">Customer records are managed in QuickBooks.</span>
+            <span className="customer-managed-note">
+              Customer records are managed in QuickBooks.
+            </span>
             <Button>+ New order</Button>
           </>
         }
@@ -664,31 +698,47 @@ export function CustomerDetailPage() {
         <>
           <div className="details-grid">
             <Card>
-                <h2>Company information</h2>
-                <dl>
-                  <dt>Email</dt>
-                  <dd>{c.email ? <a href={`mailto:${c.email}`}>{c.email}</a> : "Not provided"}</dd>
-                  <dt>Phone</dt>
-                  <dd>{c.phone ? <a href={`tel:${c.phone.replace(/[^+\d]/g, "")}`}>{c.phone}</a> : "Not provided"}</dd>
-                  <dt>Location</dt>
-                  <dd>{c.location}</dd>
-                  <dt>Customer since</dt>
-                  <dd>{date(c.since, true)}</dd>
-                </dl>
+              <h2>Company information</h2>
+              <dl>
+                <dt>Email</dt>
+                <dd>
+                  {c.email ? (
+                    <a href={`mailto:${c.email}`}>{c.email}</a>
+                  ) : (
+                    "Not provided"
+                  )}
+                </dd>
+                <dt>Phone</dt>
+                <dd>
+                  {c.phone ? (
+                    <a href={`tel:${c.phone.replace(/[^+\d]/g, "")}`}>
+                      {c.phone}
+                    </a>
+                  ) : (
+                    "Not provided"
+                  )}
+                </dd>
+                <dt>Location</dt>
+                <dd>{c.location}</dd>
+                <dt>Customer since</dt>
+                <dd>{date(c.since, true)}</dd>
+              </dl>
+            </Card>
+            {financials && (
+              <Card>
+                <h2>Profitability snapshot</h2>
+                <div className="snapshot">
+                  <TrendingUp />
+                  <b>
+                    {total.revenue
+                      ? ((total.profit / total.revenue) * 100).toFixed(1)
+                      : 0}
+                    %
+                  </b>
+                  <span>Lifetime margin after freight</span>
+                </div>
               </Card>
-            {financials && <Card>
-              <h2>Profitability snapshot</h2>
-              <div className="snapshot">
-                <TrendingUp />
-                <b>
-                  {total.revenue
-                    ? ((total.profit / total.revenue) * 100).toFixed(1)
-                    : 0}
-                  %
-                </b>
-                <span>Lifetime margin after freight</span>
-              </div>
-            </Card>}
+            )}
           </div>
           <CustomerNotes key={c.id} customerId={c.id} />
         </>
@@ -816,9 +866,7 @@ function PurchasedProducts({
           multiplyMoney(x.item.unitPrice, x.item.quantity),
         ),
       );
-      const cost = addMoney(
-        ...purchases.map((x) => itemTotals(x.item).cost),
-      );
+      const cost = addMoney(...purchases.map((x) => itemTotals(x.item).cost));
       return { p, purchases, qty, paid, cost };
     })
     .filter(
@@ -959,9 +1007,9 @@ function PurchasedProducts({
                                     </dl>
                                   </div>
                                   {showFinancials && (
-                                      <div className="fifo-box">
+                                    <div className="fifo-box">
                                       <div className="fifo-title">
-                                          <b>Order cost breakdown</b>
+                                        <b>Order cost breakdown</b>
                                         <span>
                                           Oldest inventory consumed first
                                         </span>
@@ -995,8 +1043,21 @@ function PurchasedProducts({
                                         ))}
                                         {item.dropship && (
                                           <div>
-                                            <span>Same day · {item.dropship.supplier} · {item.dropship.quantity} units × {money(item.dropship.unitCost, 2)}</span>
-                                            <b>{money(multiplyMoney(item.dropship.unitCost, item.dropship.quantity), 2)}</b>
+                                            <span>
+                                              Same day ·{" "}
+                                              {item.dropship.supplier} ·{" "}
+                                              {item.dropship.quantity} units ×{" "}
+                                              {money(item.dropship.unitCost, 2)}
+                                            </span>
+                                            <b>
+                                              {money(
+                                                multiplyMoney(
+                                                  item.dropship.unitCost,
+                                                  item.dropship.quantity,
+                                                ),
+                                                2,
+                                              )}
+                                            </b>
                                           </div>
                                         )}
                                         <div className="fifo-total">
@@ -1025,9 +1086,21 @@ function PurchasedProducts({
 
 export function OrdersPage() {
   const { can } = useAuth();
-  const { data: orders, isLoading: ordersLoading, isError: ordersError } = useOrders(),
-    { data: customers = [], isLoading: customersLoading, isError: customersError } = useCustomers(),
-    { data: products = [], isLoading: productsLoading, isError: productsError } = useProducts(),
+  const {
+      data: orders,
+      isLoading: ordersLoading,
+      isError: ordersError,
+    } = useOrders(),
+    {
+      data: customers = [],
+      isLoading: customersLoading,
+      isError: customersError,
+    } = useCustomers(),
+    {
+      data: products = [],
+      isLoading: productsLoading,
+      isError: productsError,
+    } = useProducts(),
     [q, setQ] = useState(""),
     [status, setStatus] = useState("all"),
     [customerQuery, setCustomerQuery] = useState(""),
@@ -1037,7 +1110,8 @@ export function OrdersPage() {
     [page, setPage] = useState(1),
     [pageSize, setPageSize] = useState(25);
   if (ordersLoading || customersLoading || productsLoading) return <Spinner />;
-  if (ordersError || customersError || productsError || !orders) return <ErrorState />;
+  if (ordersError || customersError || productsError || !orders)
+    return <ErrorState />;
   const normalizedQuery = q.trim().toLowerCase();
   const normalizedCustomerQuery = customerQuery.trim().toLowerCase();
   const normalizedProductQuery = productQuery.trim().toLowerCase();
@@ -1075,7 +1149,9 @@ export function OrdersPage() {
     toDate,
   );
   const financials = can("view_financials");
-  const freightOrderCount = financials ? filtered.filter((order) => order.freightCost !== null).length : 0;
+  const freightOrderCount = financials
+    ? filtered.filter((order) => order.freightCost !== null).length
+    : 0;
   const reportFilters = {
     search: q,
     status,
@@ -1086,7 +1162,16 @@ export function OrdersPage() {
   };
   const exportOrdersCsv = () => {
     const headers = ["Order", "Customer", "Date", "Status", "Revenue"];
-    if (financials) headers.push("Product cost", "Freight", "Total cost", "Gross profit", "Gross margin", "Net profit", "Net margin");
+    if (financials)
+      headers.push(
+        "Product cost",
+        "Freight",
+        "Total cost",
+        "Gross profit",
+        "Gross margin",
+        "Net profit",
+        "Net margin",
+      );
     const rows = filtered.map((order) => {
       const customer = customers.find(
         (candidate) => candidate.id === order.customerId,
@@ -1113,7 +1198,8 @@ export function OrdersPage() {
     });
     downloadCsv(`orders-report-${torontoDate()}.csv`, headers, rows);
   };
-  const downloadHtmlReport = () => downloadOrdersReportHtml(filtered, customers, reportFilters, financials);
+  const downloadHtmlReport = () =>
+    downloadOrdersReportHtml(filtered, customers, reportFilters, financials);
   const clearFilters = () => {
     setPage(1);
     setQ("");
@@ -1138,13 +1224,19 @@ export function OrdersPage() {
             <input
               placeholder="Search orders or customers…"
               value={q}
-              onChange={(e) => { setQ(e.target.value); setPage(1); }}
+              onChange={(e) => {
+                setQ(e.target.value);
+                setPage(1);
+              }}
             />
           </label>
           <select
             aria-label="Filter by order status"
             value={status}
-            onChange={(e) => { setStatus(e.target.value); setPage(1); }}
+            onChange={(e) => {
+              setStatus(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="all">All statuses</option>
             <option value="Paid">Paid</option>
@@ -1157,7 +1249,10 @@ export function OrdersPage() {
             list="orders-customers"
             placeholder="All customers"
             value={customerQuery}
-            onChange={(e) => { setCustomerQuery(e.target.value); setPage(1); }}
+            onChange={(e) => {
+              setCustomerQuery(e.target.value);
+              setPage(1);
+            }}
           />
           <datalist id="orders-customers">
             {customers.map((customer) => (
@@ -1170,7 +1265,10 @@ export function OrdersPage() {
             list="orders-products"
             placeholder="All products"
             value={productQuery}
-            onChange={(e) => { setProductQuery(e.target.value); setPage(1); }}
+            onChange={(e) => {
+              setProductQuery(e.target.value);
+              setPage(1);
+            }}
           />
           <datalist id="orders-products">
             {products.map((product) => (
@@ -1183,7 +1281,10 @@ export function OrdersPage() {
               aria-label="Orders from date"
               type="date"
               value={fromDate}
-              onChange={(e) => { setFromDate(e.target.value); setPage(1); }}
+              onChange={(e) => {
+                setFromDate(e.target.value);
+                setPage(1);
+              }}
             />
           </label>
           <label className="date-filter">
@@ -1192,7 +1293,10 @@ export function OrdersPage() {
               aria-label="Orders to date"
               type="date"
               value={toDate}
-              onChange={(e) => { setToDate(e.target.value); setPage(1); }}
+              onChange={(e) => {
+                setToDate(e.target.value);
+                setPage(1);
+              }}
             />
           </label>
           {hasFilters && (
@@ -1200,43 +1304,100 @@ export function OrdersPage() {
               Clear
             </Button>
           )}
-          <Button className="outline" onClick={exportOrdersCsv} disabled={!filtered.length}>
+          <Button
+            className="outline"
+            onClick={exportOrdersCsv}
+            disabled={!filtered.length}
+          >
             <Download /> Download CSV
           </Button>
           <Button onClick={downloadHtmlReport} disabled={!filtered.length}>
             <Download /> Download HTML report
           </Button>
-          {financials && <a className="button outline" href="#orders-freight-report">Freight accounting</a>}
+          {financials && (
+            <a className="button outline" href="#orders-freight-report">
+              Freight accounting
+            </a>
+          )}
         </div>
         <div className="table-filter-summary">
-          Showing {filtered.length} of {orders.length} orders · Report includes all matching orders
+          Showing {filtered.length} of {orders.length} orders · Report includes
+          all matching orders
           {financials && ` · ${freightOrderCount} with recorded freight`}
         </div>
-        {filtered.length ? <OrdersTable orders={visibleOrders} customers={customers} /> : <div className="table-filter-summary" role="status">No matching orders. Adjust or clear the filters.</div>}
+        {filtered.length ? (
+          <OrdersTable orders={visibleOrders} customers={customers} />
+        ) : (
+          <div className="table-filter-summary" role="status">
+            No matching orders. Adjust or clear the filters.
+          </div>
+        )}
         <div className="table-pagination orders-pagination">
           <span role="status" aria-live="polite">
-            Showing {filtered.length ? pageStart + 1 : 0}–{pageStart + visibleOrders.length} of {filtered.length} matching orders
+            Showing {filtered.length ? pageStart + 1 : 0}–
+            {pageStart + visibleOrders.length} of {filtered.length} matching
+            orders
           </span>
           <div>
-            <label className="orders-page-size">Rows per page
-              <select value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
-                {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+            <label className="orders-page-size">
+              Rows per page
+              <select
+                value={pageSize}
+                onChange={(event) => {
+                  setPageSize(Number(event.target.value));
+                  setPage(1);
+                }}
+              >
+                {[10, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
               </select>
             </label>
-            <nav className="orders-pagination-controls" aria-label="Orders pagination">
-              <Button className="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><ChevronLeft /> Previous</Button>
-              <span>Page {currentPage} of {pageCount}</span>
-              <Button className="outline" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>Next <ChevronRight /></Button>
+            <nav
+              className="orders-pagination-controls"
+              aria-label="Orders pagination"
+            >
+              <Button
+                className="outline"
+                disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                <ChevronLeft /> Previous
+              </Button>
+              <span>
+                Page {currentPage} of {pageCount}
+              </span>
+              <Button
+                className="outline"
+                disabled={currentPage === pageCount}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                Next <ChevronRight />
+              </Button>
             </nav>
           </div>
         </div>
       </Card>
-      {financials && <FreightReport orders={filtered} customers={customers} filters={reportFilters} />}
+      {financials && (
+        <FreightReport
+          orders={filtered}
+          customers={customers}
+          filters={reportFilters}
+        />
+      )}
     </div>
   );
 }
 
-function OrderFreightForm({ orderId, cost }: { orderId: string; cost: number | null }) {
+function OrderFreightForm({
+  orderId,
+  cost,
+}: {
+  orderId: string;
+  cost: number | null;
+}) {
   const [value, setValue] = useState(cost === null ? "" : cost.toFixed(2));
   const [editing, setEditing] = useState(cost === null);
   const save = useSaveOrderFreight();
@@ -1245,7 +1406,10 @@ function OrderFreightForm({ orderId, cost }: { orderId: string; cost: number | n
     <Card className="order-freight-card">
       <div className="order-freight-copy">
         <h2>Actual outbound freight</h2>
-        <p>Record the shipping cost paid by the business. It is included in this order’s net profit.</p>
+        <p>
+          Record the shipping cost paid by the business. It is included in this
+          order’s net profit.
+        </p>
       </div>
       {cost !== null && !editing ? (
         <div className="order-freight-saved">
@@ -1253,45 +1417,108 @@ function OrderFreightForm({ orderId, cost }: { orderId: string; cost: number | n
             <span>Recorded freight</span>
             <strong>{money(cost)}</strong>
           </div>
-          <Button type="button" className="outline" onClick={() => {
-            setValue(cost.toFixed(2));
-            setMessage("");
-            setEditing(true);
-          }}>Edit</Button>
+          <Button
+            type="button"
+            className="outline"
+            onClick={() => {
+              setValue(cost.toFixed(2));
+              setMessage("");
+              setEditing(true);
+            }}
+          >
+            Edit
+          </Button>
         </div>
       ) : (
-        <form className="order-freight-form" onSubmit={async (event) => {
-          event.preventDefault();
-          const amount = value === "" ? null : Number(value);
-          if (amount !== null && (!Number.isFinite(amount) || amount < 0 || amount > 9999999999.99 || !/^\d+(\.\d{1,2})?$/.test(value))) {
-            setMessage("Enter a non-negative amount with at most two decimal places.");
-            return;
-          }
-          try {
-            await save.mutateAsync({ orderId, cost: amount });
-            setEditing(amount === null);
-            setMessage(amount === null ? "Freight cost removed." : "Freight cost saved.");
-          } catch {
-            setMessage("Could not save freight cost. Please try again.");
-          }
-        }}>
+        <form
+          className="order-freight-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const amount = value === "" ? null : Number(value);
+            if (
+              amount !== null &&
+              (!Number.isFinite(amount) ||
+                amount < 0 ||
+                amount > 9999999999.99 ||
+                !/^\d+(\.\d{1,2})?$/.test(value))
+            ) {
+              setMessage(
+                "Enter a non-negative amount with at most two decimal places.",
+              );
+              return;
+            }
+            try {
+              await save.mutateAsync({ orderId, cost: amount });
+              setEditing(amount === null);
+              setMessage(
+                amount === null
+                  ? "Freight cost removed."
+                  : "Freight cost saved.",
+              );
+            } catch {
+              setMessage("Could not save freight cost. Please try again.");
+            }
+          }}
+        >
           <div className="form-grid freight-field">
-            <label>Freight cost
-              <div className="input-prefix"><span>$</span><input type="number" min="0" max="9999999999.99" step="0.01" inputMode="decimal" placeholder="0.00" required={cost === null} disabled={save.isPending} value={value} onChange={(event) => { setValue(event.target.value); setMessage(""); }} /><i>CAD</i></div>
-              <small>{cost === null ? "Enter 0.00 if there was no charge." : "Clear the amount and save to remove it."}</small>
+            <label>
+              Freight cost
+              <div className="input-prefix">
+                <span>$</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="9999999999.99"
+                  step="0.01"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  required={cost === null}
+                  disabled={save.isPending}
+                  value={value}
+                  onChange={(event) => {
+                    setValue(event.target.value);
+                    setMessage("");
+                  }}
+                />
+                <i>CAD</i>
+              </div>
+              <small>
+                {cost === null
+                  ? "Enter 0.00 if there was no charge."
+                  : "Clear the amount and save to remove it."}
+              </small>
             </label>
           </div>
           <div className="order-freight-actions">
-            <Button type="submit" disabled={save.isPending}>{save.isPending ? "Saving…" : cost === null ? "Save freight" : "Save changes"}</Button>
-            {cost !== null && <Button type="button" className="outline" disabled={save.isPending} onClick={() => {
-              setValue(cost.toFixed(2));
-              setMessage("");
-              setEditing(false);
-            }}>Cancel</Button>}
+            <Button type="submit" disabled={save.isPending}>
+              {save.isPending
+                ? "Saving…"
+                : cost === null
+                  ? "Save freight"
+                  : "Save changes"}
+            </Button>
+            {cost !== null && (
+              <Button
+                type="button"
+                className="outline"
+                disabled={save.isPending}
+                onClick={() => {
+                  setValue(cost.toFixed(2));
+                  setMessage("");
+                  setEditing(false);
+                }}
+              >
+                Cancel
+              </Button>
+            )}
           </div>
         </form>
       )}
-      {message && <p className="freight-message" role="status">{message}</p>}
+      {message && (
+        <p className="freight-message" role="status">
+          {message}
+        </p>
+      )}
     </Card>
   );
 }
@@ -1326,15 +1553,28 @@ export function OrderDetailPage() {
         ),
       0,
     );
-  const editingDropshipItem = o.items.find((item) => item.id === dropshipItemId);
+  const editingDropshipItem = o.items.find(
+    (item) => item.id === dropshipItemId,
+  );
   const openDropshipForm = (itemId: string) => {
     const item = o.items.find((entry) => entry.id === itemId);
     if (!item) return;
     setDropshipItemId(item.id);
     setDropshipSupplier(item.dropship?.supplier || "");
-    setDropshipQuantity(String(item.dropship?.quantity || Math.max(1, item.quantity - item.fifo.reduce((sum, lot) => sum + lot.quantity, 0))));
+    setDropshipQuantity(
+      String(
+        item.dropship?.quantity ||
+          Math.max(
+            1,
+            item.quantity -
+              item.fifo.reduce((sum, lot) => sum + lot.quantity, 0),
+          ),
+      ),
+    );
     setDropshipUnitCost(item.dropship?.unitCost.toFixed(2) || "");
-    setDropshipDate(item.dropship?.fulfilledAt || torontoDate(new Date(o.date)));
+    setDropshipDate(
+      item.dropship?.fulfilledAt || torontoDate(new Date(o.date)),
+    );
     setDropship.reset();
   };
   const closeDropshipForm = () => {
@@ -1390,21 +1630,48 @@ export function OrderDetailPage() {
           <Metric
             label="Net profit"
             value={o.freightCost === null ? "—" : money(t.profit)}
-            intent={o.freightCost === null ? "default" : t.profit < 0 ? "negative" : "positive"}
-            footer={o.freightCost === null ? "Enter freight to calculate" : "After product cost and freight"}
+            intent={
+              o.freightCost === null
+                ? "default"
+                : t.profit < 0
+                  ? "negative"
+                  : "positive"
+            }
+            footer={
+              o.freightCost === null
+                ? "Enter freight to calculate"
+                : "After product cost and freight"
+            }
           />
         )}
-        {financials && <Metric label="Order cost" value={money(t.cost)} footer="Includes entered freight" />}
-        {financials && <Metric label="Freight cost" value={o.freightCost === null ? "Not entered" : money(o.freightCost)} />}
+        {financials && (
+          <Metric
+            label="Order cost"
+            value={money(t.cost)}
+            footer="Includes entered freight"
+          />
+        )}
+        {financials && (
+          <Metric
+            label="Freight cost"
+            value={
+              o.freightCost === null ? "Not entered" : money(o.freightCost)
+            }
+          />
+        )}
         {financials && (
           <Metric
             label="Net margin"
             value={o.freightCost === null ? "—" : `${t.margin.toFixed(1)}%`}
-            intent={o.freightCost !== null && t.margin < 0 ? "negative" : "default"}
+            intent={
+              o.freightCost !== null && t.margin < 0 ? "negative" : "default"
+            }
           />
         )}
       </section>
-      {financials && <OrderFreightForm key={o.id} orderId={o.id} cost={o.freightCost} />}
+      {financials && (
+        <OrderFreightForm key={o.id} orderId={o.id} cost={o.freightCost} />
+      )}
       <Card className="table-card order-items">
         <div className="card-head">
           <div>
@@ -1445,9 +1712,7 @@ export function OrderDetailPage() {
                       key={i.id}
                       onClick={() =>
                         setExpanded((x) =>
-                          open
-                            ? x.filter((y) => y !== i.id)
-                            : [...x, i.id],
+                          open ? x.filter((y) => y !== i.id) : [...x, i.id],
                         )
                       }
                     >
@@ -1486,10 +1751,17 @@ export function OrderDetailPage() {
                             <div className="fifo-title">
                               <div>
                                 <b>Order cost breakdown</b>
-                                <span>FIFO stock cost plus any same day fulfillment</span>
+                                <span>
+                                  FIFO stock cost plus any same day fulfillment
+                                </span>
                               </div>
-                              <Button className="outline compact" onClick={() => openDropshipForm(i.id)}>
-                                {i.dropship ? "Edit same day" : "Record same day"}
+                              <Button
+                                className="outline compact"
+                                onClick={() => openDropshipForm(i.id)}
+                              >
+                                {i.dropship
+                                  ? "Edit same day"
+                                  : "Record same day"}
                               </Button>
                             </div>
                             <div className="layers">
@@ -1516,10 +1788,24 @@ export function OrderDetailPage() {
                                   <span className="layer-num">D</span>
                                   <div>
                                     <b>Same day · {i.dropship.supplier}</b>
-                                    <small>Fulfilled {date(i.dropship.fulfilledAt, true)}</small>
+                                    <small>
+                                      Fulfilled{" "}
+                                      {date(i.dropship.fulfilledAt, true)}
+                                    </small>
                                   </div>
-                                  <span>{i.dropship.quantity} units × {money(i.dropship.unitCost, 2)}</span>
-                                  <b>{money(multiplyMoney(i.dropship.unitCost, i.dropship.quantity), 2)}</b>
+                                  <span>
+                                    {i.dropship.quantity} units ×{" "}
+                                    {money(i.dropship.unitCost, 2)}
+                                  </span>
+                                  <b>
+                                    {money(
+                                      multiplyMoney(
+                                        i.dropship.unitCost,
+                                        i.dropship.quantity,
+                                      ),
+                                      2,
+                                    )}
+                                  </b>
                                 </div>
                               )}
                               <div className="fifo-total">
@@ -1539,59 +1825,169 @@ export function OrderDetailPage() {
         </div>
       </Card>
       {editingDropshipItem && (
-        <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) closeDropshipForm();
-        }}>
-          <section className="modal-card calendar-modal" role="dialog" aria-modal="true" aria-labelledby="dropship-title">
+        <div
+          className="modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) closeDropshipForm();
+          }}
+        >
+          <section
+            className="modal-card calendar-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dropship-title"
+          >
             <div className="modal-head">
               <div>
-                <h2 id="dropship-title">{editingDropshipItem.dropship ? "Edit same day" : "Record same day"}</h2>
-                <p>{products.find((product) => product.id === editingDropshipItem.productId)?.name || "Order item"} · {editingDropshipItem.quantity} units on the invoice</p>
+                <h2 id="dropship-title">
+                  {editingDropshipItem.dropship
+                    ? "Edit same day"
+                    : "Record same day"}
+                </h2>
+                <p>
+                  {products.find(
+                    (product) => product.id === editingDropshipItem.productId,
+                  )?.name || "Order item"}{" "}
+                  · {editingDropshipItem.quantity} units on the invoice
+                </p>
               </div>
-              <Button className="icon-button" aria-label="Close" onClick={closeDropshipForm}><X /></Button>
+              <Button
+                className="icon-button"
+                aria-label="Close"
+                onClick={closeDropshipForm}
+              >
+                <X />
+              </Button>
             </div>
-            <form onSubmit={async (event) => {
-              event.preventDefault();
-              try {
-                await setDropship.mutateAsync({
-                  orderItemId: editingDropshipItem.id,
-                  supplier: dropshipSupplier.trim(),
-                  quantity: Number(dropshipQuantity),
-                  unitCost: Number(dropshipUnitCost),
-                  fulfilledAt: dropshipDate,
-                });
-                closeDropshipForm();
-              } catch {
-                // Keep the form open so the mutation error can be shown.
-              }
-            }}>
+            <form
+              onSubmit={async (event) => {
+                event.preventDefault();
+                try {
+                  await setDropship.mutateAsync({
+                    orderItemId: editingDropshipItem.id,
+                    supplier: dropshipSupplier.trim(),
+                    quantity: Number(dropshipQuantity),
+                    unitCost: Number(dropshipUnitCost),
+                    fulfilledAt: dropshipDate,
+                  });
+                  closeDropshipForm();
+                } catch {
+                  // Keep the form open so the mutation error can be shown.
+                }
+              }}
+            >
               <div className="form-grid">
-                <label>Supplier<input required minLength={2} value={dropshipSupplier} onChange={(event) => setDropshipSupplier(event.target.value)} placeholder="Supplier name" /></label>
-                <label>Same day quantity<input type="number" required min="1" max={editingDropshipItem.quantity} step="1" value={dropshipQuantity} onChange={(event) => setDropshipQuantity(event.target.value)} /></label>
+                <label>
+                  Supplier
+                  <input
+                    required
+                    minLength={2}
+                    value={dropshipSupplier}
+                    onChange={(event) =>
+                      setDropshipSupplier(event.target.value)
+                    }
+                    placeholder="Supplier name"
+                  />
+                </label>
+                <label>
+                  Same day quantity
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    max={editingDropshipItem.quantity}
+                    step="1"
+                    value={dropshipQuantity}
+                    onChange={(event) =>
+                      setDropshipQuantity(event.target.value)
+                    }
+                  />
+                </label>
                 <div>
-                  <label>Unit cost<input type="number" required min="0" step="0.01" value={dropshipUnitCost} onChange={(event) => setDropshipUnitCost(event.target.value)} placeholder="0.00" /></label>
+                  <label>
+                    Unit cost
+                    <input
+                      type="number"
+                      required
+                      min="0"
+                      step="0.01"
+                      value={dropshipUnitCost}
+                      onChange={(event) =>
+                        setDropshipUnitCost(event.target.value)
+                      }
+                      placeholder="0.00"
+                    />
+                  </label>
                   <PricePerMeterConverter
                     key={editingDropshipItem.id}
-                    itemName={products.find((product) => product.id === editingDropshipItem.productId)?.name || "Order item"}
+                    itemName={
+                      products.find(
+                        (product) =>
+                          product.id === editingDropshipItem.productId,
+                      )?.name || "Order item"
+                    }
                     kind="cost"
-                    onApply={(unitCost) => setDropshipUnitCost(unitCost.toFixed(2))}
+                    onApply={(unitCost) =>
+                      setDropshipUnitCost(unitCost.toFixed(2))
+                    }
                   />
                 </div>
-                <label>Fulfillment date<input type="date" required value={dropshipDate} onChange={(event) => setDropshipDate(event.target.value)} /></label>
+                <label>
+                  Fulfillment date
+                  <input
+                    type="date"
+                    required
+                    value={dropshipDate}
+                    onChange={(event) => setDropshipDate(event.target.value)}
+                  />
+                </label>
               </div>
-              <p className="dropship-form-note">These units will be removed from the order’s FIFO allocation and returned to inventory. Later sales may consume them through FIFO.</p>
-              {setDropship.isError && <div className="form-error">{setDropship.error.message || "Could not save same day details."}</div>}
+              <p className="dropship-form-note">
+                These units will be removed from the order’s FIFO allocation and
+                returned to inventory. Later sales may consume them through
+                FIFO.
+              </p>
+              {setDropship.isError && (
+                <div className="form-error">
+                  {setDropship.error.message ||
+                    "Could not save same day details."}
+                </div>
+              )}
               <div className="form-actions">
-                {editingDropshipItem.dropship && <Button type="button" className="danger outline" disabled={setDropship.isPending} onClick={async () => {
-                  try {
-                    await setDropship.mutateAsync({ orderItemId: editingDropshipItem.id, supplier: null, quantity: 0, unitCost: null, fulfilledAt: null });
-                    closeDropshipForm();
-                  } catch {
-                    // Keep the form open so the mutation error can be shown.
-                  }
-                }}>Remove same day</Button>}
-                <Button type="button" className="outline" onClick={closeDropshipForm}>Cancel</Button>
-                <Button type="submit" disabled={setDropship.isPending}>{setDropship.isPending ? "Saving…" : "Save same day"}</Button>
+                {editingDropshipItem.dropship && (
+                  <Button
+                    type="button"
+                    className="danger outline"
+                    disabled={setDropship.isPending}
+                    onClick={async () => {
+                      try {
+                        await setDropship.mutateAsync({
+                          orderItemId: editingDropshipItem.id,
+                          supplier: null,
+                          quantity: 0,
+                          unitCost: null,
+                          fulfilledAt: null,
+                        });
+                        closeDropshipForm();
+                      } catch {
+                        // Keep the form open so the mutation error can be shown.
+                      }
+                    }}
+                  >
+                    Remove same day
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  className="outline"
+                  onClick={closeDropshipForm}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={setDropship.isPending}>
+                  {setDropship.isPending ? "Saving…" : "Save same day"}
+                </Button>
               </div>
             </form>
           </section>

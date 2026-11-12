@@ -46,7 +46,9 @@ export function useVoiceSearch(
   const readAloudRef = useRef(readAloud);
   const recognition = useRef<Recognition | null>(null);
   const timeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const silenceTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const silenceTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(
+    undefined,
+  );
   const callback = useRef(onTranscript);
   const preview = useRef(onPreview);
   useEffect(() => {
@@ -166,7 +168,9 @@ export function useVoiceSearch(
         current.abort();
         complete();
       }, 2_000);
-      try { current.stop(); } catch {
+      try {
+        current.stop();
+      } catch {
         detach();
         current.abort();
         complete();
@@ -175,20 +179,28 @@ export function useVoiceSearch(
     current.onresult = (event) => {
       if (!active()) return;
       // The browser returns a cumulative list; replace interim text instead of appending it.
-      text = Array.from(event.results).map((result) => result[0]?.transcript || "").join(" ").trim();
+      text = Array.from(event.results)
+        .map((result) => result[0]?.transcript || "")
+        .join(" ")
+        .trim();
       setTranscript(text);
       preview.current?.(text);
       clearTimeout(silenceTimeout.current);
-      if (text && !stopping) silenceTimeout.current = setTimeout(requestFinish, 2_000);
+      if (text && !stopping)
+        silenceTimeout.current = setTimeout(requestFinish, 2_000);
     };
     current.onerror = (event) => {
       if (!active()) return;
       failed = true;
-      setMessage(event.error === "not-allowed" || event.error === "service-not-allowed"
-        ? "Microphone access was denied. Allow microphone access in your browser, or type your search."
-        : event.error === "network" ? "Voice recognition could not connect. Your text is preserved; retry or type your search."
-        : event.error === "audio-capture" ? "No microphone is available. Connect one or type your search."
-        : "Voice input stopped. Review any text captured, then search or try again.");
+      setMessage(
+        event.error === "not-allowed" || event.error === "service-not-allowed"
+          ? "Microphone access was denied. Allow microphone access in your browser, or type your search."
+          : event.error === "network"
+            ? "Voice recognition could not connect. Your text is preserved; retry or type your search."
+            : event.error === "audio-capture"
+              ? "No microphone is available. Connect one or type your search."
+              : "Voice input stopped. Review any text captured, then search or try again.",
+      );
       detach();
       current.abort();
       complete();
@@ -200,12 +212,16 @@ export function useVoiceSearch(
     try {
       current.start();
       setListening(true);
-      setMessage("Listening… Pause after your request to search and hear the results automatically.");
+      setMessage(
+        "Listening… Pause after your request to search and hear the results automatically.",
+      );
       // Bound recording time while preserving any speech already captured.
       timeout.current = setTimeout(requestFinish, 30_000);
     } catch {
       cancel();
-      setMessage("Voice recognition could not start. Try again or type your search.");
+      setMessage(
+        "Voice recognition could not start. Try again or type your search.",
+      );
     }
   };
 

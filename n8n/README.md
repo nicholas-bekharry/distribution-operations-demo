@@ -32,11 +32,11 @@ Customers → Products → Invoices
 
 For each entity, use QuickBooks **Get Many**, enable **Return All**, normalize using the matching file in `n8n/code`, and call:
 
-| Entity | Code file | Supabase RPC | JSON body |
-| --- | --- | --- | --- |
+| Entity   | Code file               | Supabase RPC               | JSON body                 |
+| -------- | ----------------------- | -------------------------- | ------------------------- |
 | Customer | `normalize-customer.js` | `sync_quickbooks_customer` | `{{ { p_data: $json } }}` |
-| Item | `normalize-product.js` | `sync_quickbooks_product` | `{{ { p_data: $json } }}` |
-| Invoice | `normalize-invoice.js` | `sync_quickbooks_invoice` | `{{ { p_data: $json } }}` |
+| Item     | `normalize-product.js`  | `sync_quickbooks_product`  | `{{ { p_data: $json } }}` |
+| Invoice  | `normalize-invoice.js`  | `sync_quickbooks_invoice`  | `{{ { p_data: $json } }}` |
 
 Use **Loop Over Items** with batch size 1 for invoices. Invoices may arrive before inventory; adding a dated manual purchase later rebuilds FIFO allocations automatically.
 
@@ -102,11 +102,11 @@ If the response array is empty, stop. Otherwise retain `id` as `event_row_id` fo
 
 Configure three Switch branches. Each QuickBooks **Get** node uses `{{ $json.quickbooks_id }}` as its entity ID:
 
-| `entity_type` | QuickBooks resource | Normalize | RPC |
-| --- | --- | --- | --- |
-| `customer` | Customer / Get | `normalize-customer.js` | `sync_quickbooks_customer` |
-| `item` | Item / Get | `normalize-product.js` | `sync_quickbooks_product` |
-| `invoice` | Invoice / Get | `normalize-invoice.js` | `sync_quickbooks_invoice` |
+| `entity_type` | QuickBooks resource | Normalize               | RPC                        |
+| ------------- | ------------------- | ----------------------- | -------------------------- |
+| `customer`    | Customer / Get      | `normalize-customer.js` | `sync_quickbooks_customer` |
+| `item`        | Item / Get          | `normalize-product.js`  | `sync_quickbooks_product`  |
+| `invoice`     | Invoice / Get       | `normalize-invoice.js`  | `sync_quickbooks_invoice`  |
 
 If a Get call returns QuickBooks error 610/Object Not Found, route it to the corresponding deletion branch rather than retrying forever.
 

@@ -1,5 +1,10 @@
 import type { Customer, Order } from "../types";
-import { buildFreightReport, freightCoverageLabels, freightReportNote, type FreightCoverage } from "./freight-report";
+import {
+  buildFreightReport,
+  freightCoverageLabels,
+  freightReportNote,
+  type FreightCoverage,
+} from "./freight-report";
 import { addMoney, money, orderTotals, torontoDate } from "./format";
 
 export type ReportFilters = {
@@ -11,13 +16,18 @@ export type ReportFilters = {
   toDate: string;
 };
 
-const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-})[character] || character);
+const escapeHtml = (value: string) =>
+  value.replace(
+    /[&<>"']/g,
+    (character) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[character] || character,
+  );
 
 const renderFilters = (filters: ReportFilters) => {
   const selected = [
@@ -29,7 +39,12 @@ const renderFilters = (filters: ReportFilters) => {
     ["To", filters.toDate],
   ].filter(([, value]) => value);
   return selected.length
-    ? selected.map(([label, value]) => `<span class="filter"><b>${escapeHtml(label)}:</b> ${escapeHtml(value)}</span>`).join("")
+    ? selected
+        .map(
+          ([label, value]) =>
+            `<span class="filter"><b>${escapeHtml(label)}:</b> ${escapeHtml(value)}</span>`,
+        )
+        .join("")
     : '<span class="filter">No filters selected</span>';
 };
 
@@ -81,38 +96,55 @@ export function buildOrdersReportHtml(
   financials: boolean,
 ) {
   const preparedAt = torontoDate();
-  const customerNames = new Map(customers.map((customer) => [customer.id, customer.name]));
-  const totals = orders.reduce((sum, order) => {
-    const current = orderTotals(order);
-    return {
-      revenue: addMoney(sum.revenue, current.revenue),
-      grossProfit: addMoney(sum.grossProfit, current.grossProfit),
-      netProfit: addMoney(sum.netProfit, current.profit),
-    };
-  }, { revenue: 0, grossProfit: 0, netProfit: 0 });
+  const customerNames = new Map(
+    customers.map((customer) => [customer.id, customer.name]),
+  );
+  const totals = orders.reduce(
+    (sum, order) => {
+      const current = orderTotals(order);
+      return {
+        revenue: addMoney(sum.revenue, current.revenue),
+        grossProfit: addMoney(sum.grossProfit, current.grossProfit),
+        netProfit: addMoney(sum.netProfit, current.profit),
+      };
+    },
+    { revenue: 0, grossProfit: 0, netProfit: 0 },
+  );
   const freightComplete = orders.every((order) => order.freightCost !== null);
   const columns = ["Order", "Customer", "Date", "Status", "Revenue"];
-  if (financials) columns.push("Product cost", "Freight", "Total cost", "Gross profit", "Gross margin", "Net profit", "Net margin");
-  const rows = orders.map((order) => {
-    const total = orderTotals(order);
-    const values = [
-      order.number,
-      customerNames.get(order.customerId) || "—",
-      torontoDate(new Date(order.date)),
-      order.status,
-      money(total.revenue),
-    ];
-    if (financials) values.push(
-      money(total.cost - (order.freightCost ?? 0)),
-      order.freightCost === null ? "—" : money(order.freightCost),
-      order.freightCost === null ? "—" : money(total.cost),
-      money(total.grossProfit),
-      `${total.grossMargin.toFixed(1)}%`,
-      order.freightCost === null ? "—" : money(total.profit),
-      order.freightCost === null ? "—" : `${total.margin.toFixed(1)}%`,
+  if (financials)
+    columns.push(
+      "Product cost",
+      "Freight",
+      "Total cost",
+      "Gross profit",
+      "Gross margin",
+      "Net profit",
+      "Net margin",
     );
-    return `<tr>${values.map((value, index) => `<td${index >= 4 ? ' class="number"' : ""}>${escapeHtml(value)}</td>`).join("")}</tr>`;
-  }).join("\n");
+  const rows = orders
+    .map((order) => {
+      const total = orderTotals(order);
+      const values = [
+        order.number,
+        customerNames.get(order.customerId) || "—",
+        torontoDate(new Date(order.date)),
+        order.status,
+        money(total.revenue),
+      ];
+      if (financials)
+        values.push(
+          money(total.cost - (order.freightCost ?? 0)),
+          order.freightCost === null ? "—" : money(order.freightCost),
+          order.freightCost === null ? "—" : money(total.cost),
+          money(total.grossProfit),
+          `${total.grossMargin.toFixed(1)}%`,
+          order.freightCost === null ? "—" : money(total.profit),
+          order.freightCost === null ? "—" : `${total.margin.toFixed(1)}%`,
+        );
+      return `<tr>${values.map((value, index) => `<td${index >= 4 ? ' class="number"' : ""}>${escapeHtml(value)}</td>`).join("")}</tr>`;
+    })
+    .join("\n");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -148,10 +180,28 @@ export function buildFreightReportHtml(
 ) {
   const preparedAt = torontoDate();
   const report = buildFreightReport(orders, customers, coverage);
-  const table = (headers: string[], rows: string[][], totals = '') => `<div class="table-wrap"><table><thead><tr>${headers.map((header) => `<th scope="col">${escapeHtml(header)}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${headers.length}">No matching orders.</td></tr>`}</tbody>${totals}</table></div>`;
-  const summaryHeaders = ['Period / customer', 'Orders', 'Recorded', 'Missing', 'Recorded freight (CAD)'];
-  const summaryRow = (label: string, group: { orders: number; recorded: number; missing: number; total: number }) => [label, String(group.orders), String(group.recorded), String(group.missing), money(group.total)];
-  const totalRow = `<tfoot><tr>${summaryRow('Total', report).map((cell) => `<td><b>${escapeHtml(cell)}</b></td>`).join('')}</tr></tfoot>`;
+  const table = (headers: string[], rows: string[][], totals = "") =>
+    `<div class="table-wrap"><table><thead><tr>${headers.map((header) => `<th scope="col">${escapeHtml(header)}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${headers.length}">No matching orders.</td></tr>`}</tbody>${totals}</table></div>`;
+  const summaryHeaders = [
+    "Period / customer",
+    "Orders",
+    "Recorded",
+    "Missing",
+    "Recorded freight (CAD)",
+  ];
+  const summaryRow = (
+    label: string,
+    group: { orders: number; recorded: number; missing: number; total: number },
+  ) => [
+    label,
+    String(group.orders),
+    String(group.recorded),
+    String(group.missing),
+    money(group.total),
+  ];
+  const totalRow = `<tfoot><tr>${summaryRow("Total", report)
+    .map((cell) => `<td><b>${escapeHtml(cell)}</b></td>`)
+    .join("")}</tr></tfoot>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -177,8 +227,18 @@ export function buildFreightReportHtml(
       <div class="metric"><span>Recorded freight total</span><strong>${money(report.total)}</strong></div>
     </section>
     <p class="note">${escapeHtml(freightReportNote)}</p>
-    <section><h2>Monthly reconciliation</h2>${table(summaryHeaders, report.monthly.map((group) => summaryRow(group.id, group)), totalRow)}</section>
-    <section><h2>Customer reconciliation</h2>${table(summaryHeaders, report.byCustomer.map((group) => summaryRow(group.name + ' (' + group.id + ')', group)), totalRow)}</section>
+    <section><h2>Monthly reconciliation</h2>${table(
+      summaryHeaders,
+      report.monthly.map((group) => summaryRow(group.id, group)),
+      totalRow,
+    )}</section>
+    <section><h2>Customer reconciliation</h2>${table(
+      summaryHeaders,
+      report.byCustomer.map((group) =>
+        summaryRow(group.name + " (" + group.id + ")", group),
+      ),
+      totalRow,
+    )}</section>
     <section><h2>Order register</h2>${table(report.headers, report.rows)}<p class="note">Register total: ${money(report.total)} · Blank amounts require review.</p></section>
   </main>
 </body>
@@ -186,7 +246,9 @@ export function buildFreightReportHtml(
 }
 
 function downloadHtml(filename: string, html: string) {
-  const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+  const url = URL.createObjectURL(
+    new Blob([html], { type: "text/html;charset=utf-8" }),
+  );
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
@@ -202,7 +264,10 @@ export function downloadOrdersReportHtml(
   filters: ReportFilters,
   financials: boolean,
 ) {
-  downloadHtml(`orders-report-${torontoDate()}.html`, buildOrdersReportHtml(orders, customers, filters, financials));
+  downloadHtml(
+    `orders-report-${torontoDate()}.html`,
+    buildOrdersReportHtml(orders, customers, filters, financials),
+  );
 }
 
 export function downloadFreightReportHtml(
@@ -211,5 +276,8 @@ export function downloadFreightReportHtml(
   filters: ReportFilters,
   coverage: FreightCoverage = "all",
 ) {
-  downloadHtml(`freight-report-${torontoDate()}.html`, buildFreightReportHtml(orders, customers, filters, coverage));
+  downloadHtml(
+    `freight-report-${torontoDate()}.html`,
+    buildFreightReportHtml(orders, customers, filters, coverage),
+  );
 }

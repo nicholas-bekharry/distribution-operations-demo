@@ -12,16 +12,16 @@ This application addresses those needs with dated inventory lots, first-in, firs
 
 ## Features
 
-| Area | Capabilities |
-| --- | --- |
-| Business reporting | Revenue, cost, profit, and trend charts with fiscal-year and customer, product, and status filters |
-| Inventory operations | Stock levels, reorder points, purchase history, batch receiving, purchase edits, and FIFO valuation |
+| Area                   | Capabilities                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Business reporting     | Revenue, cost, profit, and trend charts with fiscal-year and customer, product, and status filters              |
+| Inventory operations   | Stock levels, reorder points, purchase history, batch receiving, purchase edits, and FIFO valuation             |
 | Profitability analysis | Product performance, period comparisons, allocation details, supplier-direct costs, and missing-cost indicators |
-| Customer management | Customer directory, individual profiles, internal notes, and order history |
-| Sales tools | Quote calculator, order builder, cable SKU generator, and price-per-meter conversion |
-| Reports | CSV and printable HTML order reports, inventory exports, and administrator freight reports |
-| Search | Global customer, product, and order search; fuzzy inventory matching; optional voice input and spoken results |
-| Team workflows | Administrator, Sales, and Warehouse roles, protected routes, and a calendar for personal events |
+| Customer management    | Customer directory, individual profiles, internal notes, and order history                                      |
+| Sales tools            | Quote calculator, order builder, cable SKU generator, and price-per-meter conversion                            |
+| Reports                | CSV and printable HTML order reports, inventory exports, and administrator freight reports                      |
+| Search                 | Global customer, product, and order search; fuzzy inventory matching; optional voice input and spoken results   |
+| Team workflows         | Administrator, Sales, and Warehouse roles, protected routes, and a calendar for personal events                 |
 
 ## Engineering highlights
 
@@ -49,11 +49,11 @@ Workflow configuration and operational details are documented in the [integratio
 
 Supabase Auth identifies users, and a profile assigns their business role. Route guards, navigation, and permission-aware queries tailor the interface; PostgreSQL row-level security and RPC permission checks enforce database access.
 
-| Role | Main workflows |
-| --- | --- |
+| Role          | Main workflows                                                                                |
+| ------------- | --------------------------------------------------------------------------------------------- |
 | Administrator | Business dashboard, financial analysis, inventory management, sales tools, and administration |
-| Sales | Customers, orders, products, quotes, and inventory visibility |
-| Warehouse | Stock lookup, inventory receiving, and purchase management |
+| Sales         | Customers, orders, products, quotes, and inventory visibility                                 |
+| Warehouse     | Stock lookup, inventory receiving, and purchase management                                    |
 
 All three roles have calendar access.
 
@@ -127,13 +127,13 @@ The app requires a configured Supabase backend and an authenticated account; it 
 
 ### Development commands
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Start the Vite development server |
-| `npm run build` | Type-check and create a production build |
-| `npm run lint` | Run ESLint |
-| `npm run preview` | Serve the production build locally |
-| `node --test tests/*.test.mjs` | Run the existing Node.js test suite |
+| Command                        | Purpose                                  |
+| ------------------------------ | ---------------------------------------- |
+| `npm run dev`                  | Start the Vite development server        |
+| `npm run build`                | Type-check and create a production build |
+| `npm run lint`                 | Run ESLint                               |
+| `npm run preview`              | Serve the production build locally       |
+| `node --test tests/*.test.mjs` | Run the existing Node.js test suite      |
 
 Tests cover calendar date handling, customer directory behavior, product profitability, global search, and voice-search behavior.
 

@@ -34,7 +34,8 @@ export function LoginPage() {
 
         {!isSupabaseConfigured ? (
           <div className="auth-alert" role="alert">
-            Supabase is not configured. Add your project URL and publishable key to <code>.env</code>.
+            Supabase is not configured. Add your project URL and publishable key
+            to <code>.env</code>.
           </div>
         ) : (
           <form className="auth-form" onSubmit={handleSubmit}>
@@ -67,13 +68,20 @@ export function LoginPage() {
                 />
               </span>
             </label>
-            {error && <div className="auth-alert" role="alert">{error}</div>}
+            {error && (
+              <div className="auth-alert" role="alert">
+                {error}
+              </div>
+            )}
             <button className="auth-submit" type="submit" disabled={submitting}>
               {submitting ? "Signing in…" : "Sign in"}
             </button>
           </form>
         )}
-        <small className="auth-footnote">Authorized Distribution Operations Demo personnel only · <a href="/privacy">Privacy</a> · <a href="/eula">EULA</a></small>
+        <small className="auth-footnote">
+          Authorized Distribution Operations Demo personnel only · <a href="/privacy">Privacy</a>{" "}
+          · <a href="/eula">EULA</a>
+        </small>
       </section>
     </main>
   );

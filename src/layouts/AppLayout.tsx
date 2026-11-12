@@ -177,7 +177,9 @@ function UsExchangeRate() {
       <CircleDollarSign />
       <span>
         <small>USD / CAD</small>
-        <b>{rate ? rate.value.toFixed(4) : loading ? "Loading…" : "Unavailable"}</b>
+        <b>
+          {rate ? rate.value.toFixed(4) : loading ? "Loading…" : "Unavailable"}
+        </b>
       </span>
       {rate && <time dateTime={rate.date}>{formattedDate}</time>}
     </div>
@@ -208,15 +210,17 @@ export function AppLayout() {
     );
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [remindersOpen, setRemindersOpen] = useState(false);
-  const [dismissedReminderIds, setDismissedReminderIds] = useState<string[]>(() => {
-    try {
-      return JSON.parse(
-        sessionStorage.getItem("dismissed-calendar-reminders") || "[]",
-      );
-    } catch {
-      return [];
-    }
-  });
+  const [dismissedReminderIds, setDismissedReminderIds] = useState<string[]>(
+    () => {
+      try {
+        return JSON.parse(
+          sessionStorage.getItem("dismissed-calendar-reminders") || "[]",
+        );
+      } catch {
+        return [];
+      }
+    },
+  );
   const initials = displayName
     .split(/\s|@/)
     .filter(Boolean)
@@ -271,23 +275,27 @@ export function AppLayout() {
           </button>
         </div>
         <nav>
-          {nav.filter(([, , , roles]) => (roles as readonly UserRole[]).includes(role)).map(([label, to, Icon]) => (
-            <Link
-              key={to}
-              to={to}
-              activeOptions={{ exact: to === "/" }}
-              activeProps={{ className: "active" }}
-              onClick={() => setMobile(false)}
-            >
-              <Icon />
-              {label}
-              {label === "Orders" && (
-                <span className="nav-count">
-                  {orders.filter((o) => o.status !== "Paid").length}
-                </span>
-              )}
-            </Link>
-          ))}
+          {nav
+            .filter(([, , , roles]) =>
+              (roles as readonly UserRole[]).includes(role),
+            )
+            .map(([label, to, Icon]) => (
+              <Link
+                key={to}
+                to={to}
+                activeOptions={{ exact: to === "/" }}
+                activeProps={{ className: "active" }}
+                onClick={() => setMobile(false)}
+              >
+                <Icon />
+                {label}
+                {label === "Orders" && (
+                  <span className="nav-count">
+                    {orders.filter((o) => o.status !== "Paid").length}
+                  </span>
+                )}
+              </Link>
+            ))}
         </nav>
         <div className="sidebar-foot">
           <div className="user">
@@ -296,7 +304,13 @@ export function AppLayout() {
               <b title={displayName}>{displayName}</b>
               <small>{roleLabel}</small>
             </div>
-            <button className="user-signout" type="button" onClick={() => void signOut()} aria-label="Sign out" title="Sign out">
+            <button
+              className="user-signout"
+              type="button"
+              onClick={() => void signOut()}
+              aria-label="Sign out"
+              title="Sign out"
+            >
               <LogOut />
             </button>
           </div>
@@ -346,7 +360,9 @@ export function AppLayout() {
             aria-modal="true"
             aria-labelledby="reminder-title"
           >
-            <div className="reminder-icon"><Bell /></div>
+            <div className="reminder-icon">
+              <Bell />
+            </div>
             <h2 id="reminder-title">Calendar reminder</h2>
             <p>
               You have {unseenReminders.length}{" "}

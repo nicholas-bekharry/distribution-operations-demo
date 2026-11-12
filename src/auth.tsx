@@ -1,18 +1,27 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
 
 export type UserRole = "admin" | "sales" | "warehouse";
 
 type Permission =
-  | "view_financials"
-  | "view_sales"
-  | "manage_inventory"
-  | "manage_settings";
+  "view_financials" | "view_sales" | "manage_inventory" | "manage_settings";
 
 const rolePermissions: Record<UserRole, Permission[]> = {
-  admin: ["view_financials", "view_sales", "manage_inventory", "manage_settings"],
+  admin: [
+    "view_financials",
+    "view_sales",
+    "manage_inventory",
+    "manage_settings",
+  ],
   sales: ["view_sales"],
   warehouse: ["manage_inventory"],
 };
@@ -70,24 +79,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     };
 
-    void client.auth.getSession().then(({ data }) => loadUser(data.session?.user ?? null));
-    const { data: listener } = client.auth.onAuthStateChange((_event, session) => {
-      setTimeout(() => void loadUser(session?.user ?? null), 0);
-    });
+    void client.auth
+      .getSession()
+      .then(({ data }) => loadUser(data.session?.user ?? null));
+    const { data: listener } = client.auth.onAuthStateChange(
+      (_event, session) => {
+        setTimeout(() => void loadUser(session?.user ?? null), 0);
+      },
+    );
     return () => listener.subscription.unsubscribe();
   }, []);
 
-  const value = useMemo<AuthValue>(() => ({
-    user,
-    displayName: profileName || user?.user_metadata.full_name || user?.email || "User",
-    loading,
-    role,
-    roleLabel: roleLabels[role],
-    can: (permission) => rolePermissions[role].includes(permission),
-    signOut: async () => {
-      if (supabase) await supabase.auth.signOut();
-    },
-  }), [loading, profileName, role, user]);
+  const value = useMemo<AuthValue>(
+    () => ({
+      user,
+      displayName:
+        profileName || user?.user_metadata.full_name || user?.email || "User",
+      loading,
+      role,
+      roleLabel: roleLabels[role],
+      can: (permission) => rolePermissions[role].includes(permission),
+      signOut: async () => {
+        if (supabase) await supabase.auth.signOut();
+      },
+    }),
+    [loading, profileName, role, user],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
