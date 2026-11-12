@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet, useNavigate } from "@tanstack/react-router";
+import { Link, Outlet } from "@tanstack/react-router";
 import {
   BarChart3,
   Bell,
@@ -7,13 +7,11 @@ import {
   CalendarDays,
   Calculator,
   CircleDollarSign,
-  Command,
   LayoutDashboard,
   LogOut,
   Menu,
   Moon,
   PackageSearch,
-  Search,
   Settings,
   ShoppingCart,
   Sun,
@@ -21,10 +19,11 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { GlobalSearch } from "../components/GlobalSearch";
 import demoLogo from "../assets/demo-logo.svg";
 import { Button } from "../components/ui";
 import { useAuth, type UserRole } from "../auth";
-import { useCalendarEvents, useCustomers, useOrders } from "../hooks/use-data";
+import { useCalendarEvents, useOrders } from "../hooks/use-data";
 
 type ExchangeRate = {
   date: string;
@@ -201,15 +200,12 @@ const nav = [
 
 export function AppLayout() {
   const { displayName, role, roleLabel, signOut } = useAuth();
-  const { data: customers = [] } = useCustomers();
   const { data: orders = [] } = useOrders();
   const { data: calendarEvents = [] } = useCalendarEvents();
   const [mobile, setMobile] = useState(false),
     [theme, setTheme] = useState(
       () => localStorage.getItem("theme") || "light",
     );
-  const [search, setSearch] = useState(""),
-    [searchOpen, setSearchOpen] = useState(false);
   const [currentTime, setCurrentTime] = useState(() => Date.now());
   const [remindersOpen, setRemindersOpen] = useState(false);
   const [dismissedReminderIds, setDismissedReminderIds] = useState<string[]>(() => {
@@ -221,7 +217,6 @@ export function AppLayout() {
       return [];
     }
   });
-  const navigate = useNavigate();
   const initials = displayName
     .split(/\s|@/)
     .filter(Boolean)
@@ -266,12 +261,6 @@ export function AppLayout() {
     setDismissedReminderIds(next);
     setRemindersOpen(false);
   };
-  const results =
-    search.length > 1
-      ? customers
-          .filter((c) => c.name.toLowerCase().includes(search.toLowerCase()))
-          .slice(0, 3)
-      : [];
   return (
     <div className="app-shell">
       <aside className={`sidebar ${mobile ? "open" : ""}`}>
@@ -319,46 +308,7 @@ export function AppLayout() {
           <button className="menu" onClick={() => setMobile(true)}>
             <Menu />
           </button>
-          <div className="global-search">
-            <Search />
-            <input
-              aria-label="Global search"
-              placeholder="Search customers, orders, products…"
-              value={search}
-              onFocus={() => setSearchOpen(true)}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setSearchOpen(true);
-              }}
-            />
-            <kbd>
-              <Command /> K
-            </kbd>
-            {searchOpen && search.length > 1 && (
-              <div className="search-popover">
-                {results.length ? (
-                  results.map((c) => (
-                    <button
-                      key={c.id}
-                      onClick={() => {
-                        navigate({
-                          to: "/customers/$customerId",
-                          params: { customerId: c.id },
-                        });
-                        setSearch("");
-                        setSearchOpen(false);
-                      }}
-                    >
-                      <span>{c.name}</span>
-                      <small>{c.location}</small>
-                    </button>
-                  ))
-                ) : (
-                  <div className="no-result">No customers found</div>
-                )}
-              </div>
-            )}
-          </div>
+          <GlobalSearch />
           <UsExchangeRate />
           <div className="top-actions">
             <Button

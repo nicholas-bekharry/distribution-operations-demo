@@ -343,6 +343,29 @@ button:disabled {
   width: min(480px, 50vw);
   position: relative;
 }
+.global-search.voice-search input { padding-right: 108px; }
+.voice-search-controls { position: absolute; right: 2px; top: 3px; display: flex; gap: 2px; }
+.voice-search-control { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 6px; background: var(--surface2); color: var(--text); cursor: pointer; }
+.voice-search-control svg { width: 17px; height: 17px; }
+.voice-search-control:disabled { opacity: .45; cursor: not-allowed; }
+.voice-search-control.is-listening { background: #b42318; color: white; }
+.voice-search-control:focus-visible, .voice-search .search-popover button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.voice-search .search-popover { max-height: min(65vh, 520px); overflow-y: auto; z-index: 30; min-width: min(340px, calc(100vw - 32px)); }
+.voice-search-help, .voice-search-status, .voice-search-count { margin: 0; padding: 8px 10px; font-size: 12px; color: var(--muted); }
+.voice-search-status:empty { display: none; }
+.voice-search-status, .voice-search-count { color: var(--text); }
+.voice-search-criteria { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px; }
+.voice-search-criteria > span { padding: 5px 8px; background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; font-weight: 400; }
+.voice-search-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
+.voice-search .voice-search-actions button { display: inline-flex; flex-direction: row; align-items: center; justify-content: center; gap: 5px; width: auto; min-height: 36px; padding: 6px 10px; border: 1px solid var(--border); color: var(--text); background: var(--surface2); }
+.voice-search .voice-search-actions button:disabled { opacity: .5; cursor: not-allowed; }
+.voice-search .voice-search-actions svg { width: 14px; height: 14px; }
+@media (max-width: 600px) {
+  .topbar:has(.voice-search) { flex-wrap: wrap; height: auto; padding-block: 8px; }
+  .topbar .global-search.voice-search { order: 10; flex: 1 0 100%; width: 100%; }
+  .voice-search .search-popover { min-width: 0; width: 100%; }
+  .topbar:has(.voice-search) .top-actions { margin-left: auto; }
+}
 .global-search > svg,
 .input-search > svg,
 .big-search > svg {

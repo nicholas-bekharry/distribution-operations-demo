@@ -34,6 +34,7 @@ import { addMoney, date, itemTotals, money, multiplyMoney, roundMoney } from "..
 import { downloadCsv } from "../utils/csv";
 import { useAuth } from "../auth";
 import { InventoryReports } from "../components/InventoryReports";
+import { fuzzySearchScore } from "../utils/fuzzy-search";
 
 const INVENTORY_PAGE_SIZE = 20;
 const PRODUCT_SALES_PAGE_SIZE = 5;
@@ -64,10 +65,12 @@ export function InventoryPage() {
   if (productsError || inventoryError) return <ErrorState />;
   const activeInventory = inventory.filter((lot) => lot.active && !lot.qboPurchaseId);
   const suppliers = Array.from(new Set(activeInventory.map((lot) => lot.supplier).filter(Boolean))).sort();
+  const searchScores = new Map((products || []).map((product) => [product.id, fuzzySearchScore(q, [product.name, product.sku, product.description])]));
+  const descriptionScores = new Map((products || []).map((product) => [product.id, fuzzySearchScore(description, [product.description])]));
   const filteredInventory = activeInventory.filter((lot) =>
     (supplier === "All" || lot.supplier === supplier) &&
     (lotStatus === "All" || (lotStatus === "Available" ? lot.remainingQuantity > 0 : lot.remainingQuantity <= 0)) &&
-    (!description || products?.find((product) => product.id === lot.productId)?.description.toLowerCase().includes(description.toLowerCase())),
+    (!description.trim() || (descriptionScores.get(lot.productId) ?? null) !== null),
   );
   const matchingProductIds = new Set(activeInventory
     .filter((lot) => supplier === "All" || lot.supplier === supplier)
@@ -75,19 +78,18 @@ export function InventoryPage() {
     .map((lot) => lot.productId));
   const rows = (products || []).filter(
     (p) =>
-      (p.name.toLowerCase().includes(q.toLowerCase()) ||
-        p.sku.toLowerCase().includes(q.toLowerCase()) ||
-        p.description.toLowerCase().includes(q.toLowerCase())) &&
+      searchScores.get(p.id) !== null &&
       (stock === "All" ||
         (stock === "Low"
           ? p.stock < p.reorderPoint
           : p.stock >= p.reorderPoint)) &&
-      (!description || p.description.toLowerCase().includes(description.toLowerCase())) &&
+      descriptionScores.get(p.id) !== null &&
       ((supplier === "All" && lotStatus === "All") || matchingProductIds.has(p.id)),
   );
   const inventoryPageCount = Math.max(1, Math.ceil(rows.length / INVENTORY_PAGE_SIZE));
   const currentInventoryPage = Math.min(inventoryPage, inventoryPageCount);
-  const sortedRows = rows.slice().sort((a, b) => availableSort === "asc" ? a.stock - b.stock : b.stock - a.stock);
+  const relevance = (product: Product) => (searchScores.get(product.id) ?? 0) + (descriptionScores.get(product.id) ?? 0);
+  const sortedRows = rows.slice().sort((a, b) => relevance(a) - relevance(b) || (availableSort === "asc" ? a.stock - b.stock : b.stock - a.stock));
   const paginatedRows = sortedRows.slice(
     (currentInventoryPage - 1) * INVENTORY_PAGE_SIZE,
     currentInventoryPage * INVENTORY_PAGE_SIZE,
@@ -134,7 +136,9 @@ export function InventoryPage() {
           <label className="input-search">
             <Search />
             <input
-              placeholder="Search products or SKU…"
+              type="search"
+              aria-label="Search inventory by product name, SKU, or description"
+              placeholder="Search name, SKU, or description…"
               value={q}
               onChange={(e) => { setQ(e.target.value); setInventoryPage(1); }}
             />
