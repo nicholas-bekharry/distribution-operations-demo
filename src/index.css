@@ -194,13 +194,8 @@ button:disabled {
   opacity: 0.65;
 }
 .app-shell {
+  position: relative;
   min-height: 100vh;
-}
-/* Continue the fixed sidebar's background to the end of long desktop pages. */
-@media (min-width: 761px) {
-  .app-shell {
-    background: linear-gradient(to right, #111827 244px, transparent 244px);
-  }
 }
 .sidebar {
   position: fixed;
@@ -212,6 +207,12 @@ button:disabled {
   flex-direction: column;
   padding: 0 14px;
   z-index: 30;
+}
+/* Stretch the sidebar and its account footer through the whole desktop page. */
+@media (min-width: 761px) {
+  .sidebar {
+    position: absolute;
+  }
 }
 .brand {
   height: 104px;
