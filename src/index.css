@@ -196,6 +196,12 @@ button:disabled {
 .app-shell {
   min-height: 100vh;
 }
+/* Continue the fixed sidebar's background to the end of long desktop pages. */
+@media (min-width: 761px) {
+  .app-shell {
+    background: linear-gradient(to right, #111827 244px, transparent 244px);
+  }
+}
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
