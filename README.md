@@ -144,8 +144,11 @@ src/
   auth.tsx              Authentication, roles, and permissions
   App.tsx               Routes and access guards
   components/           Shared UI, calendar, search, and reports
+    customers/          Customer notes and purchased-product detail
+    inventory/          Purchase editing and price-history dialogs
+    orders/             Shared orders table and freight form
   hooks/                Data access and voice-search lifecycle
-  pages/                Business workflows and reporting screens
+  pages/                One route-level module per business workflow
   types/                Application and database types
   utils/                Search, reporting, formatting, and calculations
 supabase/migrations/    Database schema, policies, and business logic
@@ -154,5 +157,12 @@ n8n/README.md           Integration setup and operations runbook
 tests/                  Node.js regression tests
 netlify.toml            Build configuration and SPA routing
 ```
+
+Routes in `App.tsx` import their page modules directly. For example,
+`dashboard.tsx`, `customers.tsx`, `customer-detail.tsx`, `orders.tsx`, and
+`order-detail.tsx` contain their respective screens. Inventory receiving,
+product browsing, quote calculation, and settings likewise have dedicated page
+modules. Components reused across screens, such as `OrdersTable`, live in the
+corresponding feature directory under `components/`.
 
 For deployment, configure the same two frontend environment variables in Netlify and apply the database migrations to the target Supabase project. QuickBooks credentials and n8n workflows are configured separately from the frontend deployment.

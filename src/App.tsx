@@ -5,22 +5,18 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { AppLayout } from "./layouts/AppLayout";
-import {
-  CalendarPage,
-  DashboardPage,
-  CustomersPage,
-  CustomerDetailPage,
-  OrderDetailPage,
-  OrdersPage,
-} from "./pages/core";
-import {
-  AddPurchasePage,
-  InventoryPage,
-  ProductsPage,
-  ProfitabilityPage,
-  QuoteCalculatorPage,
-  SettingsPage,
-} from "./pages/operations";
+import { CalendarPage } from "./pages/calendar";
+import { DashboardPage } from "./pages/dashboard";
+import { CustomersPage } from "./pages/customers";
+import { CustomerDetailPage } from "./pages/customer-detail";
+import { OrderDetailPage } from "./pages/order-detail";
+import { OrdersPage } from "./pages/orders";
+import { AddPurchasePage } from "./pages/add-purchase";
+import { InventoryPage } from "./pages/inventory";
+import { ProductsPage } from "./pages/products";
+import { ProfitabilityPage } from "./pages/profitability";
+import { QuoteCalculatorPage } from "./pages/quote-calculator";
+import { SettingsPage } from "./pages/settings";
 import { OrderBuilderPage } from "./pages/order-builder";
 import { SkuGeneratorPage } from "./pages/sku-generator";
 import { AuthProvider, homeForRole, useAuth, type UserRole } from "./auth";
