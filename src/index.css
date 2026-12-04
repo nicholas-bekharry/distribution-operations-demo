@@ -208,14 +208,9 @@ button:disabled {
   padding: 0 14px;
   z-index: 30;
 }
-/* Stretch the sidebar and its account footer through the whole desktop page. */
-@media (min-width: 761px) {
-  .sidebar {
-    position: absolute;
-  }
-}
 .brand {
   height: 104px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   padding: 12px 8px;
@@ -231,11 +226,14 @@ button:disabled {
 .sidebar nav {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
   gap: 3px;
   margin-top: 12px;
 }
 .sidebar nav a {
   height: 42px;
+  flex-shrink: 0;
   border-radius: 7px;
   padding: 0 11px;
   display: flex;
@@ -262,6 +260,7 @@ button:disabled {
 }
 .sidebar-foot {
   margin-top: auto;
+  flex-shrink: 0;
   padding: 14px 2px 18px;
 }
 .sync-mini {
@@ -343,7 +342,9 @@ button:disabled {
 }
 .main-wrap {
   margin-left: 244px;
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
 }
 .topbar {
   height: 64px;
