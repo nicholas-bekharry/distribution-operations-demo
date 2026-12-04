@@ -27,7 +27,7 @@ export function LoginPage() {
       <section className="auth-card" aria-labelledby="sign-in-heading">
         <img className="auth-logo" src={demoLogo} alt="Distribution Operations Demo" />
         <div className="auth-heading">
-          <span>Enterprise Management</span>
+          <span>Distribution Operations Demo</span>
           <h1 id="sign-in-heading">Welcome back</h1>
           <p>Sign in to access customers, orders, and inventory.</p>
         </div>
@@ -79,7 +79,7 @@ export function LoginPage() {
           </form>
         )}
         <small className="auth-footnote">
-          Authorized Distribution Operations Demo personnel only · <a href="/privacy">Privacy</a>{" "}
+          Optional backend access · <a href="/privacy">Privacy</a>{" "}
           · <a href="/eula">EULA</a>
         </small>
       </section>

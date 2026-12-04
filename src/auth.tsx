@@ -1,3 +1,4 @@
+import { isDemoMode } from "./demo/mode";
 /* eslint-disable react-refresh/only-export-components */
 import {
   createContext,
@@ -40,6 +41,7 @@ type AuthValue = {
   roleLabel: string;
   can: (permission: Permission) => boolean;
   signOut: () => Promise<void>;
+  switchDemoRole: (role: UserRole) => void;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -48,7 +50,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profileName, setProfileName] = useState("");
   const [loading, setLoading] = useState(Boolean(supabase));
-  const [role, setRole] = useState<UserRole>("warehouse");
+  const [role, setRole] = useState<UserRole>(
+    isDemoMode ? "admin" : "warehouse",
+  );
   useEffect(() => {
     if (!supabase) {
       return;
@@ -93,8 +97,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthValue>(
     () => ({
       user,
+      switchDemoRole: (nextRole) => {
+        if (isDemoMode) setRole(nextRole);
+      },
       displayName:
-        profileName || user?.user_metadata.full_name || user?.email || "User",
+        (isDemoMode ? "Demo Visitor" : profileName) ||
+        user?.user_metadata.full_name ||
+        user?.email ||
+        "User",
       loading,
       role,
       roleLabel: roleLabels[role],

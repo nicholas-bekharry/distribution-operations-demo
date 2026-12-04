@@ -1,3 +1,4 @@
+import { isDemoMode } from "../demo/mode";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Mic, Search, Square, Volume2, VolumeX, X } from "lucide-react";
@@ -49,6 +50,7 @@ export function GlobalSearch() {
       setQuery(text);
       setOpen(true);
     },
+    isDemoMode,
   );
 
   const submit = () => {

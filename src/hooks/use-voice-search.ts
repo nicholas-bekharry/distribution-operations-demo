@@ -27,10 +27,13 @@ const recognitionType = () =>
 export function useVoiceSearch(
   onTranscript: (text: string) => string | undefined,
   onPreview?: (text: string) => void,
+  disabled = false,
 ) {
-  const supported = Boolean(recognitionType());
+  const supported = !disabled && Boolean(recognitionType());
   const speechSupported =
-    "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+    !disabled &&
+    "speechSynthesis" in window &&
+    "SpeechSynthesisUtterance" in window;
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -116,6 +119,7 @@ export function useVoiceSearch(
   };
 
   const start = () => {
+    if (disabled) return;
     cancel();
     const Constructor = recognitionType();
     if (!Constructor) return;

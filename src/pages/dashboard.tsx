@@ -240,7 +240,7 @@ export function DashboardPage() {
       <PageHeader
         eyebrow="Overview"
         title={`Welcome, ${firstName}`}
-        description="Live performance from your connected business data."
+        description="Revenue, inventory costs, and profitability for the selected records."
         action={
           <Link className="button outline" to="/orders">
             <Download /> Order reports

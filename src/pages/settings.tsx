@@ -22,7 +22,7 @@ export function SettingsPage() {
       <PageHeader
         eyebrow="Workspace"
         title="Settings"
-        description="Manage your profile, company, and connected services."
+        description="Review your role and reporting preferences."
       />
       <div className="settings-layout">
         <nav>

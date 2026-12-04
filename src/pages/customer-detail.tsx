@@ -6,7 +6,6 @@ import { CustomerNotes } from "../components/customers/CustomerNotes";
 import { PurchasedProducts } from "../components/customers/PurchasedProducts";
 import { OrdersTable } from "../components/orders/OrdersTable";
 import {
-  Button,
   Card,
   ErrorState,
   Metric,
@@ -54,9 +53,11 @@ export function CustomerDetailPage() {
         action={
           <>
             <span className="customer-managed-note">
-              Customer records are managed in QuickBooks.
+              Customer records are read-only in this workspace.
             </span>
-            <Button>+ New order</Button>
+            <Link className="button" to="/order-builder">
+              Build order draft
+            </Link>
           </>
         }
       />

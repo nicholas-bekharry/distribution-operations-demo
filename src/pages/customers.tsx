@@ -170,8 +170,8 @@ function CustomerDirectory() {
               <Building2 aria-hidden="true" />
             </span>
             <div>
-              <strong>Managed in QuickBooks</strong>
-              <span>Customer details sync automatically</span>
+              <strong>Read-only directory</strong>
+              <span>Customer details and order history</span>
             </div>
           </div>
         }
@@ -353,12 +353,12 @@ function CustomerDirectory() {
           <b>
             {customers.length
               ? "No matching customers"
-              : "No customers synced yet"}
+              : "No customer records available"}
           </b>
           <span>
             {customers.length
               ? "Adjust or clear the filters to find a customer."
-              : "Add customers in QuickBooks and sync them to see them here."}
+              : "Customer records are supplied by the selected data source."}
           </span>
           {hasFilters && (
             <Button

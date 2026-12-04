@@ -63,7 +63,7 @@ test("typed searches cover contacts, product descriptions, SKUs, and orders", ()
     find(" ACME ").map((r) => r.kind),
     ["customer", "order"],
   );
-  for (const query of ["sales@acme", "Toronto", "416555"])
+  for (const query of ["sales@example", "Toronto", "416555"])
     assert.equal(find(query)[0].kind, "customer");
   for (const query of ["cb-123", "outdoor"])
     assert.equal(find(query)[0].id, "p1");

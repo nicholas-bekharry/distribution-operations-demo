@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap");
 :root {
   font-family: "DM Sans", Inter, system-ui, sans-serif;
   color: #172036;
@@ -5498,3 +5497,10 @@ td small {
   line-height: 1.6;
   color: var(--muted);
 }
+.demo-banner { display:flex; gap:1rem; align-items:center; flex-wrap:wrap; padding:1rem 1.5rem; background:#e8f2fa; color:#133750; border-bottom:1px solid #b9d2e4; }
+.demo-banner p { flex:1; margin:0; min-width:15rem; }
+.demo-banner select { color:#133750; background:white; padding:.5rem; border:1px solid #8baabe; border-radius:.4rem; }
+.demo-banner button { padding:.5rem .8rem; border:1px solid #8baabe; background:white; color:#133750; border-radius:.4rem; cursor:pointer; }
+.brand img { max-width:100%; }
+
+.brand img { background:#fff; padding:.4rem; border-radius:.5rem; }

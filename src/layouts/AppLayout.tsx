@@ -1,3 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { isDemoMode } from "../demo/mode";
+import { resetDemo } from "../demo/store";
 import { useEffect, useState } from "react";
 import { Link, Outlet } from "@tanstack/react-router";
 import {
@@ -34,6 +37,7 @@ const EXCHANGE_RATE_CACHE_KEY = "bank-of-canada-usd-cad-rate";
 
 function UsExchangeRate() {
   const [rate, setRate] = useState<ExchangeRate | null>(() => {
+    if (isDemoMode) return { date: "2026-12-04", value: 1.36 };
     try {
       const cached = JSON.parse(
         localStorage.getItem(EXCHANGE_RATE_CACHE_KEY) || "null",
@@ -46,6 +50,7 @@ function UsExchangeRate() {
   const [loading, setLoading] = useState(!rate);
 
   useEffect(() => {
+    if (isDemoMode) return;
     const getTorontoClock = () => {
       const parts = new Intl.DateTimeFormat("en-CA", {
         timeZone: "America/Toronto",
@@ -169,14 +174,16 @@ function UsExchangeRate() {
       className="exchange-rate"
       title={
         rate
-          ? `Bank of Canada daily rate for ${rate.date}`
+          ? isDemoMode
+            ? "Simulated exchange rate, not a live quote"
+            : `Bank of Canada daily rate for ${rate.date}`
           : "Bank of Canada exchange rate unavailable"
       }
       aria-live="polite"
     >
       <CircleDollarSign />
       <span>
-        <small>USD / CAD</small>
+        <small>{isDemoMode ? "Sample USD / CAD" : "USD / CAD"}</small>
         <b>
           {rate ? rate.value.toFixed(4) : loading ? "Loading…" : "Unavailable"}
         </b>
@@ -201,7 +208,8 @@ const nav = [
 ] as const;
 
 export function AppLayout() {
-  const { displayName, role, roleLabel, signOut } = useAuth();
+  const { displayName, role, roleLabel, signOut, switchDemoRole } = useAuth();
+  const queryClient = useQueryClient();
   const { data: orders = [] } = useOrders();
   const { data: calendarEvents = [] } = useCalendarEvents();
   const [mobile, setMobile] = useState(false),
@@ -304,15 +312,17 @@ export function AppLayout() {
               <b title={displayName}>{displayName}</b>
               <small>{roleLabel}</small>
             </div>
-            <button
-              className="user-signout"
-              type="button"
-              onClick={() => void signOut()}
-              aria-label="Sign out"
-              title="Sign out"
-            >
-              <LogOut />
-            </button>
+            {!isDemoMode && (
+              <button
+                className="user-signout"
+                type="button"
+                onClick={() => void signOut()}
+                aria-label="Sign out"
+                title="Sign out"
+              >
+                <LogOut />
+              </button>
+            )}
           </div>
         </div>
       </aside>
@@ -348,6 +358,39 @@ export function AppLayout() {
             </Button>
           </div>
         </header>
+        {isDemoMode && (
+          <section className="demo-banner" aria-label="Demo controls">
+            <p>
+              <strong>Simulated operations · Fictional data</strong>
+              <br />
+              Edits stay in this browser. No accounts or connected services.
+            </p>
+            <label>
+              Demo role{" "}
+              <select
+                aria-label="Demo role"
+                value={role}
+                onChange={(event) => {
+                  queryClient.clear();
+                  switchDemoRole(event.target.value as UserRole);
+                }}
+              >
+                <option value="admin">Administrator</option>
+                <option value="sales">Sales</option>
+                <option value="warehouse">Warehouse</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                resetDemo();
+                window.location.assign("/");
+              }}
+            >
+              Reset demo
+            </button>
+          </section>
+        )}
         <main>
           <Outlet />
         </main>

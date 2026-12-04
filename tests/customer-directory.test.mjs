@@ -73,7 +73,7 @@ const build = (filters = {}, inputOrders = orders) =>
 test("searches all contact fields, trims input, and normalizes phone punctuation", () => {
   for (const query of [
     " ALPHA ",
-    "sales@alpha",
+    "sales@example",
     "4165550123",
     "(416) 555-0123",
   ])

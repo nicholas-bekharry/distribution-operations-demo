@@ -68,7 +68,7 @@ export function ProductsPage() {
       <PageHeader
         eyebrow="Catalog"
         title="Products"
-        description="Read-only product information and standard prices synchronized from QuickBooks."
+        description="Read-only product catalog, inventory availability, and sales history."
       />
       <div className="products-split">
         <Card className="product-list-window">

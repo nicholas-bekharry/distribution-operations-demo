@@ -1,3 +1,4 @@
+import { isDemoMode } from "./demo/mode";
 import {
   createRootRoute,
   createRoute,
@@ -149,7 +150,7 @@ function AuthGate() {
         Loading…
       </div>
     );
-  return user ? <RouterProvider router={router} /> : <LoginPage />;
+  return isDemoMode || user ? <RouterProvider router={router} /> : <LoginPage />;
 }
 
 export default function App() {

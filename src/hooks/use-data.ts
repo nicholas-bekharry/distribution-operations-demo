@@ -1,3 +1,10 @@
+import { isDemoMode } from "../demo/mode";
+import {
+  readDemo,
+  editDemo,
+  addDemoReceipts,
+  assertDemoRole,
+} from "../demo/store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../lib/supabase";
 import type {
@@ -16,6 +23,7 @@ const db = () => {
 };
 
 async function fetchCustomers(): Promise<Customer[]> {
+  if (isDemoMode) return readDemo().customers;
   const { data, error } = await db()
     .from("customers")
     .select("*")
@@ -33,6 +41,7 @@ async function fetchCustomers(): Promise<Customer[]> {
 }
 
 async function fetchProducts(): Promise<Product[]> {
+  if (isDemoMode) return readDemo().products;
   const [productResult, lotResult] = await Promise.all([
     db().from("products").select("*").eq("active", true).order("name"),
     db()
@@ -69,6 +78,7 @@ async function fetchProducts(): Promise<Product[]> {
 }
 
 async function fetchInventory(): Promise<InventoryLot[]> {
+  if (isDemoMode) return readDemo().inventory;
   const { data, error } = await db()
     .from("inventory_lots")
     .select("*")
@@ -89,6 +99,33 @@ async function fetchInventory(): Promise<InventoryLot[]> {
 }
 
 async function fetchOrders(role: UserRole): Promise<Order[]> {
+  if (isDemoMode)
+    return readDemo()
+      .orders.sort((a, b) => b.date.localeCompare(a.date))
+      .map((order) => ({
+        ...order,
+        freightCost: role === "admin" ? order.freightCost : null,
+        items: order.items.map((item) => ({
+          ...item,
+          dropship: role === "admin" ? item.dropship : null,
+          fifo:
+            role === "admin"
+              ? item.fifo
+              : [
+                  ...item.fifo,
+                  ...(item.dropship
+                    ? [
+                        {
+                          lotId: "",
+                          label: "Supplier-direct allocated",
+                          quantity: item.dropship.quantity,
+                          unitCost: 0,
+                        },
+                      ]
+                    : []),
+                ].map((lot) => ({ ...lot, lotId: "", unitCost: 0 })),
+        })),
+      }));
   const [orderResult, itemResult, fifoResult, dropshipResult, freightResult] =
     await Promise.all([
       db()
@@ -186,27 +223,43 @@ export const useOrders = () => {
     staleTime: 60_000,
   });
 };
-export const useProducts = () =>
-  useQuery({
-    queryKey: ["products"],
-    queryFn: fetchProducts,
+export const useProducts = () => {
+  const { role } = useAuth();
+  return useQuery({
+    queryKey: ["products", role],
+    queryFn: async () => {
+      const products = await fetchProducts();
+      return isDemoMode && role !== "admin"
+        ? products.map((product) => ({ ...product, fifoCost: 0 }))
+        : products;
+    },
     staleTime: 60_000,
   });
-export const useInventory = () =>
-  useQuery({
-    queryKey: ["inventory"],
-    queryFn: fetchInventory,
+};
+export const useInventory = () => {
+  const { role } = useAuth();
+  return useQuery({
+    queryKey: ["inventory", role],
+    queryFn: async () => {
+      const lots = await fetchInventory();
+      return isDemoMode && role === "sales"
+        ? lots.map((lot) => ({ ...lot, unitCost: 0 }))
+        : lots;
+    },
     staleTime: 60_000,
   });
+};
 
 export function useFiscalYearStart() {
   const { user } = useAuth();
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ["fiscal-year-start", user?.id],
-    enabled: Boolean(user),
+    enabled: isDemoMode || Boolean(user),
     staleTime: 60_000,
     queryFn: async () => {
+      if (isDemoMode) return readDemo().fiscalYearStart;
+
       const { data, error } = await db()
         .from("profiles")
         .select("fiscal_year_start")
@@ -218,6 +271,18 @@ export function useFiscalYearStart() {
   });
   const mutation = useMutation({
     mutationFn: async (value: string) => {
+      if (isDemoMode) {
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+          !Number.isFinite(Date.parse(value))
+        )
+          throw new Error("Invalid fiscal date");
+        editDemo((next) => {
+          next.fiscalYearStart = value;
+        });
+        return;
+      }
+
       const { error } = await db().rpc("set_fiscal_year_start", {
         p_start: value,
       });
@@ -238,8 +303,10 @@ export const useCalendarEvents = () => {
   const { user } = useAuth();
   return useQuery({
     queryKey: ["calendar-events", user?.id],
-    enabled: Boolean(user),
+    enabled: isDemoMode || Boolean(user),
     queryFn: async (): Promise<CalendarEvent[]> => {
+      if (isDemoMode) return readDemo().events;
+
       const { data, error } = await db()
         .from("calendar_events")
         .select("*")
@@ -262,6 +329,13 @@ export function useAddCalendarEvent() {
   const { user } = useAuth();
   return useMutation({
     mutationFn: async (input: Omit<CalendarEvent, "id">) => {
+      if (isDemoMode) {
+        editDemo((next) => {
+          next.events.push({ ...input, id: crypto.randomUUID() });
+        });
+        return;
+      }
+
       if (!user) throw new Error("You must be signed in");
       const { error } = await db().from("calendar_events").insert({
         user_id: user.id,
@@ -283,6 +357,13 @@ export function useDeleteCalendarEvent() {
   const { user } = useAuth();
   return useMutation({
     mutationFn: async (id: string) => {
+      if (isDemoMode) {
+        editDemo((next) => {
+          next.events = next.events.filter((event) => event.id !== id);
+        });
+        return;
+      }
+
       const { error } = await db()
         .from("calendar_events")
         .delete()
@@ -299,6 +380,15 @@ export function useUpdateCalendarEvent() {
   const { user } = useAuth();
   return useMutation({
     mutationFn: async (input: CalendarEvent) => {
+      if (isDemoMode) {
+        editDemo((next) => {
+          next.events = next.events.map((event) =>
+            event.id === input.id ? input : event,
+          );
+        });
+        return;
+      }
+
       const { error } = await db()
         .from("calendar_events")
         .update({
@@ -318,6 +408,7 @@ export function useUpdateCalendarEvent() {
 
 export function useAddInventoryLot() {
   const client = useQueryClient();
+  const { role } = useAuth();
   return useMutation({
     mutationFn: async (input: {
       supplier: string;
@@ -326,6 +417,11 @@ export function useAddInventoryLot() {
       cost: number;
       purchaseDate: string;
     }) => {
+      if (isDemoMode) {
+        addDemoReceipts([input], role);
+        return input;
+      }
+
       const { error } = await db().rpc("add_inventory_purchase", {
         p_supplier: input.supplier,
         p_product_id: input.productId,
@@ -340,6 +436,7 @@ export function useAddInventoryLot() {
       Promise.all([
         client.invalidateQueries({ queryKey: ["inventory"] }),
         client.invalidateQueries({ queryKey: ["products"] }),
+        client.invalidateQueries({ queryKey: ["orders"] }),
       ]),
   });
 }
@@ -352,12 +449,25 @@ export type InventoryPurchaseInput = {
 
 export function useAddInventoryPurchases() {
   const client = useQueryClient();
+  const { role } = useAuth();
   return useMutation({
     mutationFn: async (input: {
       supplier: string;
       purchaseDate: string;
       items: InventoryPurchaseInput[];
     }) => {
+      if (isDemoMode) {
+        addDemoReceipts(
+          input.items.map((item) => ({
+            ...item,
+            supplier: input.supplier,
+            purchaseDate: input.purchaseDate,
+          })),
+          role,
+        );
+        return input;
+      }
+
       const { error } = await db().rpc("add_inventory_purchases", {
         p_supplier: input.supplier,
         p_purchased_at: input.purchaseDate,
@@ -374,6 +484,7 @@ export function useAddInventoryPurchases() {
       Promise.all([
         client.invalidateQueries({ queryKey: ["inventory"] }),
         client.invalidateQueries({ queryKey: ["products"] }),
+        client.invalidateQueries({ queryKey: ["orders"] }),
       ]),
   });
 }
@@ -389,8 +500,14 @@ export type InventoryPurchaseUpdate = {
 
 export function useUpdateInventoryLot() {
   const client = useQueryClient();
+  const { role } = useAuth();
   return useMutation({
     mutationFn: async (input: InventoryPurchaseUpdate) => {
+      if (isDemoMode) {
+        addDemoReceipts([input], role, input.id);
+        return input;
+      }
+
       const { error } = await db().rpc("update_inventory_purchase", {
         p_lot_id: input.id,
         p_supplier: input.supplier,
@@ -413,8 +530,20 @@ export function useUpdateInventoryLot() {
 
 export function useDeleteInventoryLot() {
   const client = useQueryClient();
+  const { role } = useAuth();
   return useMutation({
     mutationFn: async (id: string) => {
+      if (isDemoMode) {
+        assertDemoRole(role, ["admin", "warehouse"]);
+        editDemo((next) => {
+          const lot = next.inventory.find((lot) => lot.id === id);
+          if (!lot) throw new Error("Receipt not found");
+          lot.active = false;
+          lot.deletedAt = new Date().toISOString();
+        });
+        return id;
+      }
+
       const { error } = await db().rpc("delete_inventory_purchase", {
         p_lot_id: id,
       });
@@ -432,6 +561,7 @@ export function useDeleteInventoryLot() {
 
 export function useSetOrderItemDropship() {
   const client = useQueryClient();
+  const { role } = useAuth();
   return useMutation({
     mutationFn: async (input: {
       orderItemId: string;
@@ -440,6 +570,37 @@ export function useSetOrderItemDropship() {
       unitCost: number | null;
       fulfilledAt: string | null;
     }) => {
+      if (isDemoMode) {
+        assertDemoRole(role, ["admin"]);
+        editDemo((next) => {
+          const item = next.orders
+            .flatMap((order) => order.items)
+            .find((item) => item.id === input.orderItemId);
+          if (!item) throw new Error("Order item not found");
+          if (
+            !Number.isInteger(input.quantity) ||
+            input.quantity < 0 ||
+            input.quantity > item.quantity ||
+            (input.quantity > 0 &&
+              (!input.supplier?.trim() ||
+                input.unitCost === null ||
+                !Number.isFinite(input.unitCost) ||
+                input.unitCost < 0 ||
+                !input.fulfilledAt))
+          )
+            throw new Error("Invalid supplier-direct allocation");
+          item.dropship = input.quantity
+            ? {
+                supplier: input.supplier!,
+                quantity: input.quantity,
+                unitCost: input.unitCost!,
+                fulfilledAt: input.fulfilledAt!,
+              }
+            : null;
+        });
+        return input;
+      }
+
       const { error } = await db().rpc("set_order_item_dropship", {
         p_order_item_id: input.orderItemId,
         p_supplier: input.supplier,
@@ -463,6 +624,11 @@ export const useCustomerNotes = (customerId: string) =>
   useQuery({
     queryKey: ["customer-notes", customerId],
     queryFn: async (): Promise<CustomerNote[]> => {
+      if (isDemoMode)
+        return readDemo().notes.filter(
+          (note) => note.customerId === customerId,
+        );
+
       const { data, error } = await db()
         .from("customer_notes")
         .select("*")
@@ -481,11 +647,32 @@ export const useCustomerNotes = (customerId: string) =>
 
 export function useSaveCustomerNotes(customerId: string) {
   const client = useQueryClient();
-  const { displayName } = useAuth();
+  const { displayName, role } = useAuth();
   return useMutation({
     mutationFn: async (
       action: { type: "add"; body: string } | { type: "delete"; id: string },
     ) => {
+      if (isDemoMode) {
+        assertDemoRole(role, ["admin", "sales"]);
+        editDemo((next) => {
+          if (action.type === "add") {
+            if (!action.body.trim()) throw new Error("Enter a note");
+            next.notes.unshift({
+              id: crypto.randomUUID(),
+              customerId,
+              body: action.body.trim(),
+              author: displayName,
+              createdAt: new Date().toISOString(),
+            });
+          } else
+            next.notes = next.notes.filter(
+              (note) =>
+                !(note.id === action.id && note.customerId === customerId),
+            );
+        });
+        return action;
+      }
+
       const result =
         action.type === "add"
           ? await db().from("customer_notes").insert({
@@ -504,6 +691,7 @@ export function useSaveCustomerNotes(customerId: string) {
 
 export function useSaveOrderFreight() {
   const client = useQueryClient();
+  const { role } = useAuth();
   return useMutation({
     mutationFn: async ({
       orderId,
@@ -512,6 +700,18 @@ export function useSaveOrderFreight() {
       orderId: string;
       cost: number | null;
     }) => {
+      if (isDemoMode) {
+        assertDemoRole(role, ["admin"]);
+        if (cost !== null && (!Number.isFinite(cost) || cost < 0))
+          throw new Error("Invalid freight cost");
+        editDemo((next) => {
+          const order = next.orders.find((order) => order.id === orderId);
+          if (!order) throw new Error("Order not found");
+          order.freightCost = cost;
+        });
+        return;
+      }
+
       const result =
         cost === null
           ? await db().from("order_freight").delete().eq("order_id", orderId)

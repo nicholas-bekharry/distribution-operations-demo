@@ -1,3 +1,4 @@
+import { downloadOrdersReportHtml } from "../utils/orders-report";
 import { Link, useParams } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -106,7 +107,24 @@ export function OrderDetailPage() {
         description={`${c?.name} · ${date(o.date, true)}`}
         action={
           <>
-            <Button className="outline">
+            <Button
+              className="outline"
+              onClick={() =>
+                downloadOrdersReportHtml(
+                  [o],
+                  customers,
+                  {
+                    search: o.number,
+                    status: "all",
+                    customer: "",
+                    product: "",
+                    fromDate: "",
+                    toDate: "",
+                  },
+                  financials,
+                )
+              }
+            >
               <Download /> Download
             </Button>
             <Button className="outline">
@@ -191,8 +209,8 @@ export function OrderDetailPage() {
           <div>
             <h2>{financials ? "Products & order cost" : "Products"}</h2>
             <p>
-              Prices shown are the actual prices charged on this QuickBooks
-              invoice · {o.items.length} products ·{" "}
+              Prices shown are the recorded prices on this order ·{" "}
+              {o.items.length} products ·{" "}
               {o.items.reduce((a, x) => a + x.quantity, 0)} total units
             </p>
           </div>

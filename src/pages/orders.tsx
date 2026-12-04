@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../auth";
@@ -147,7 +148,11 @@ export function OrdersPage() {
         eyebrow="Sales"
         title="Orders"
         description="Filter orders, then download a report of the matching results."
-        action={<Button>+ New order</Button>}
+        action={
+          <Link className="button" to="/order-builder">
+            Build order draft
+          </Link>
+        }
       />
       <Card className="table-card">
         <div className="table-toolbar">

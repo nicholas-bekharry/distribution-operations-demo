@@ -325,8 +325,8 @@ export function SkuGeneratorPage() {
             {copyStatus}
           </p>
           <p className="sku-note">
-            Suggestions only. Review the codes before use. Product records
-            continue to be managed in QuickBooks.
+            Suggestions only. Review the codes before use. This tool does not create
+            product records.
           </p>
         </Card>
       </div>
