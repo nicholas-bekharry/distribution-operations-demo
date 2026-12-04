@@ -2,6 +2,34 @@
 
 A portfolio application for a fictional distributor: customer and order history, dated inventory receipts, FIFO costing, profitability, reporting, and role-specific workflows. All seeded business data is fictional. The default application runs entirely in the visitor’s browser without accounts, credentials, or external services.
 
+## Screenshots
+
+Actual captures of the browser demo using fictional business data.
+
+### Dashboard
+
+Revenue, costs, and gross profit across the selected reporting period.
+
+![Administrator dashboard showing fictional revenue, cost, and profit metrics and a performance chart](docs/screenshots/dashboard.png)
+
+### Inventory
+
+Available stock, remaining FIFO costs, low-stock indicators, and inventory reports.
+
+![Inventory showing fictional products, stock levels, FIFO costs, and report controls](docs/screenshots/inventory.png)
+
+### Product profitability
+
+Sales, recorded product costs, profit percentages, and period comparisons.
+
+![Product profitability report showing fictional product sales, costs, profits, and margins](docs/screenshots/profitability.png)
+
+### FIFO order detail
+
+The expanded cost breakdown traces a sale across dated inventory lots, with freight included in net profit.
+
+![Order DEMO-1001 showing its two-lot FIFO allocation, freight, and profitability](docs/screenshots/fifo-order.png)
+
 ## Run the demo
 
 Use Node.js 22.12+ and npm:
