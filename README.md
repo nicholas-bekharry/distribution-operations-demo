@@ -2,6 +2,8 @@
 
 A portfolio application for a fictional distributor: customer and order history, dated inventory receipts, FIFO costing, profitability, reporting, and role-specific workflows. All seeded business data is fictional. The default application runs entirely in the visitor’s browser without accounts, credentials, or external services.
 
+**[Try the live demo](https://distribution-operations-demo.vercel.app/)**
+
 ## Business outcomes
 
 This demo showcases workflows similar to those in a project I built for **Oncor Cable Inc.** The outcomes below describe the operational value these workflows are designed to support; the demo uses fictional data and does not report measured client results.
@@ -98,7 +100,7 @@ The browser simulates chronological FIFO, receipt edits/deletion, supplier-direc
 
 The USD/CAD rate is a labeled fixed sample (1.3600), never a live quote. Remote fonts are omitted. Voice search is disabled in demo mode because browser speech services can transmit audio; its implementation and tests remain for optional backend use. Typed/fuzzy search works locally. Demo mode never invokes Supabase, QuickBooks, n8n, or the live exchange-rate API.
 
-The public-facing privacy/about routes describe the simulation. A real operator must supply its own legal/privacy terms before collecting real data. No deployment URL is supplied and this work does not deploy the app.
+The public-facing privacy/about routes describe the simulation. A real operator must supply its own legal/privacy terms before collecting real data.
 
 ## Validation
 
