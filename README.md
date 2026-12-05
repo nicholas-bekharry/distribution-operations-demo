@@ -2,6 +2,17 @@
 
 A portfolio application for a fictional distributor: customer and order history, dated inventory receipts, FIFO costing, profitability, reporting, and role-specific workflows. All seeded business data is fictional. The default application runs entirely in the visitor’s browser without accounts, credentials, or external services.
 
+## Business outcomes
+
+This demo showcases workflows similar to those in a project I built for **Oncor Cable Inc.** The outcomes below describe the operational value these workflows are designed to support; the demo uses fictional data and does not report measured client results.
+
+- **Clearer margin decisions:** Trace sales to dated inventory costs and account for freight and supplier-direct purchases to see which orders and products contribute to profit.
+- **More informed purchasing:** View available stock, remaining inventory value, and low-stock indicators to prioritize replenishment and understand cash tied up in inventory.
+- **Less manual reconciliation:** Recalculate affected FIFO allocations when receipts change and flag missing costs so incomplete records can be resolved before relying on profitability reports.
+- **Faster customer service:** Bring customer order history, purchased products, notes, and stock lookup into one workflow to help sales answer questions and prepare repeat orders.
+- **More consistent quoting:** Use quote calculations, price-per-meter conversion, and order-builder exports to support repeatable pricing and order preparation.
+- **Shared operational visibility:** Give administrators, sales, and warehouse staff focused views of the same records, with downloadable reports to support reviews and handoffs.
+
 ## Screenshots
 
 Actual captures of the browser demo using fictional business data.
