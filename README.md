@@ -150,4 +150,3 @@ The original 25 development commits remain as individual commits, with original 
 
 Local environment files, credentials, tool directories, dependencies, build output, and database dumps are excluded. `.env.example` contains placeholders only. Frontend `VITE_*` variables are public build inputs: never place a service-role key or integration secret in them.
 
-There is currently **no license**, by the repository owner’s choice. This README does not grant reuse rights or assert rights to publish third-party material. Keep the GitHub repository private until its owner explicitly authorizes public visibility.
